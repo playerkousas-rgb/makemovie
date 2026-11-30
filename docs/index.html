@@ -4,11 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="copyright" content="© SCOUT SYSTEM">
-<meta name="app-version" content="v3.9.0">
+<meta name="app-version" content="v3.10.0">
 <meta name="robots" content="noindex">
-<title>3D 主題故事影片生成器 v3.9.0 — © SCOUT SYSTEM</title>
+<title>3D 主題故事影片生成器 v3.10.0 — © SCOUT SYSTEM</title>
 <!--
-  3D 主題故事影片生成器 v3.9.0 · © SCOUT SYSTEM
+  3D 主題故事影片生成器 v3.10.0 · © SCOUT SYSTEM
   純前端 · 直呼 Gemini API（支援 Gemini Canvas 自動攔截） · 唔經任何後端
 
   v3.1 升級重點（場景真正自由：AI 用基本形狀自己砌，冇清單）：
@@ -33,6 +33,16 @@
        唔會再夾硬插入舊 preset 道具。
     6. 【構圖規則】AI prompt 加入三層景深、地平線壓低、頭頂留白、主色 ≤3 等規則，
        再加「畀一塊 ≥3×3 嘅地面 box」提示，畫面自然整齊。
+
+  v3.10 升級重點（唔會再「輸入資料太長」）：
+    1. 【制服以物件入 spec】唔再塞 S3D1_ base64 字串：5 位角色嘅指令由 7,450 字元
+       跌到 2,106 字元，唔會爆 Windows CMD 8,191 上限（連 1 主角＋1 配角都爆嘅情況已修）。
+    2. 【長度計】CMD 預覽下面即時顯示「📏 指令 2,106 / 8,191 字元」：綠＝貼得、
+       黃＝接近、紅＝超過（紅色會自動轉「檔案模式」，唔會貼完先知爆）。
+    3. 【檔案模式】超長就一撳下載 spec_<id>.json，指令變成
+       `python src\scout3d_runner.py --spec specs\spec_xxx.json` —— 唔限長度。
+    4. 【冇壓縮 API 都唔會扮】Safari／舊 Edge 冇 CompressionStream 時，以前會扮 z_ 前綴
+       但其實冇壓縮（大 33% 又解唔到）；而家老實出 u_，runner 兩種都食。
 
   v3.9 升級重點（幾位角色 ＝ 幾套 SCOUT 3D 制服，本機唔使估）：
     1. 【陣容第一行係主角】角色陣容而家由「⭐ 主角」開始，每位角色都有一條自己嘅
@@ -297,6 +307,16 @@ main{max-width:1400px;margin:0 auto;padding:22px;display:grid;grid-template-colu
 .cmdbox{background:#16201b;color:#dff5e8;border:1px solid #2b4538;border-radius:var(--r-md);
         padding:12px 13px;font-family:var(--mono);font-size:12px;line-height:1.55;
         max-height:112px;overflow-y:auto;word-break:break-all;user-select:all;margin-top:10px}
+/* v3.10：CMD 長度計（Windows 一句最多 8,191 字元，唔想再貼完先知爆） */
+.cmd-meter{margin-top:8px;padding:7px 11px;border-radius:8px;font-size:12.5px;font-weight:600;
+        border:1px solid transparent;line-height:1.5}
+.cmd-meter.ok{background:#e8f5ec;border-color:#bfe0c8;color:#1f6b4a}
+.cmd-meter.warn{background:#fdf3dd;border-color:#e8d08a;color:#7a5a12}
+.cmd-meter.over{background:#fdecea;border-color:#f0b7ae;color:#a3301f}
+.cmd-file{margin-top:8px;padding:10px 12px;border:1px dashed #c9c2b1;border-radius:var(--r-sm);
+        background:#fbf9f2;font-size:12.5px;line-height:1.6}
+.cmd-file.on{border-color:#a3301f;background:#fdf6f5}
+.cmd-file .cfrow{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px}
 .steps3{margin:12px 0 0;padding:11px 13px;background:#f8f4ea;border:1px solid var(--line);
         border-radius:var(--r-sm);font-size:12.5px;color:var(--body);line-height:1.7}
 .steps3 b{color:var(--brand-deep)}
@@ -348,7 +368,7 @@ main{max-width:1400px;margin:0 auto;padding:22px;display:grid;grid-template-colu
         </div>
       </div>
     </details>
-    <span class="ver" id="ver">v3.9.0</span>
+    <span class="ver" id="ver">v3.10.0</span>
   </div>
 </header>
 
@@ -704,13 +724,27 @@ main{max-width:1400px;margin:0 auto;padding:22px;display:grid;grid-template-colu
         </button>
 
         <div class="cmdbox" id="cmdPreview" title="撳上面按鈕即可複製整條指令">正在準備指令…</div>
+        <div class="cmd-meter ok" id="cmdMeter">📏 指令長度：計算中…</div>
+
+        <div class="cmd-file" id="cmdFileRow">
+          <b>🧰 檔案模式（指令太長時自動用）</b><br>
+          Windows CMD 一句最多 <b>8,191 字元</b>。超長 spec 會自動改用下面呢句短指令：
+          <span class="codechip" id="cmdFilePath">D:\makemovie\episodes\spec_scout_story_ep01.json</span>
+          <div class="cfrow">
+            <button class="btn sm" id="btnSaveSpec">⬇️ 下載 spec 檔</button>
+            <button class="btn sm" id="btnCopyFileCmd">📋 複製檔案模式指令</button>
+          </div>
+          <div class="cmdbox" id="cmdFilePreview" style="max-height:58px;margin-top:8px">python src/scout3d_runner.py --spec episodes\spec_xxx.json</div>
+          <div style="margin-top:6px;color:var(--muted)">用法：下載後將檔案放入 <b>makemovie\episodes\</b>，再貼上面複製到嘅指令（唔限長度）。</div>
+        </div>
 
         <div class="steps3">
           <b>⚡ 本機 3 步直出 MP4：</b><br>
           1️⃣ 撳上面 <b>「📋 一鍵複製 CMD 出片指令」</b><br>
           2️⃣ 喺電腦開 <b>CMD</b>，直接 <b>Right-click 貼上 → 按 Enter</b><br>
           3️⃣ 自動合成<b>精準 3D 畫面＋廣東話配音＋BGM</b>：<span class="codechip" id="outPathHint">D:\makemovie\output\scout_story_ep01.mp4</span><br>
-          4️⃣ 🎬 純故事模式＝真童軍場景（集會／營地／營火會）；想介紹 SCOUT 3D 專案，先喺第 2 步貼 GitHub 連結
+          4️⃣ 🎬 純故事模式＝真童軍場景（集會／營地／營火會）；想介紹 SCOUT 3D 專案，先喺第 2 步貼 GitHub 連結<br>
+          5️⃣ 📏 綠色＝貼得（&lt; 8,191 字元）；紅色＝指令太長，會自動轉「檔案模式」，唔會再出現「輸入資料太長」
         </div>
       </div>
     </div>
@@ -725,8 +759,8 @@ main{max-width:1400px;margin:0 auto;padding:22px;display:grid;grid-template-colu
 /* ══════════════════════════════════════════════════════════════════
    基本設定（對齊 IG貼文生成器 v1.4.0 Canvas 自動攔截機制）
    ══════════════════════════════════════════════════════════════════ */
-const VERSION = 'v3.9.0';
-const APP_VERSION = 'v3.9.0';
+const VERSION = 'v3.10.0';
+const APP_VERSION = 'v3.10.0';
 const apiKey  = "";   /* 【唔好改】Gemini Canvas 環境會透過 fetch 攔截自動注入 */
 let   userKey = "";
 
@@ -1067,7 +1101,10 @@ const S = {
   },
   shots: DEFAULT_SHOTS(),
   busy: false,
-  latestCmd: ''
+  latestCmd: '',
+  latestSpec: null,
+  latestFileCmd: '',
+  cmdOver: false
 };
 
 /* ══════════════════════════════════════════════════════════════════
@@ -1099,7 +1136,11 @@ async function compressJsonWithPrefix(prefix, obj){
       return prefix + bytesToUrlSafeB64(new Uint8Array(buf));
     }catch(e){}
   }
-  return prefix.replace('1_', '_') + bytesToUrlSafeB64(raw);
+  /* v3.10：以前呢度扮住 `z_` 前綴但其實冇壓縮（Safari／舊 Edge），
+     令指令大 33% 又解唔到 → 就係用戶見到「輸入資料太長」嘅主因之一。
+     而家老實用返真前綴：spec 用 `u_`，穿搭碼用 `S3D_`（未壓縮版）。 */
+  const plainPrefix = (prefix === 'S3D1_') ? 'S3D_' : 'u_';
+  return plainPrefix + bytesToUrlSafeB64(raw);
 }
 
 async function decodeS3dCode(inputStr){
@@ -1121,14 +1162,19 @@ async function decodeS3dCode(inputStr){
   }
   const bytes = urlSafeB64ToBytes(body);
   let text = '';
-  if(isDeflate){
-    if(typeof DecompressionStream === 'undefined') throw new Error('此瀏覽器未支援 DecompressionStream');
-    const ds = new DecompressionStream('deflate');
-    const w = ds.writable.getWriter();
-    w.write(bytes); w.close();
-    const outBuf = await new Response(ds.readable).arrayBuffer();
-    text = new TextDecoder('utf-8').decode(new Uint8Array(outBuf));
-  }else{
+  let inflated = false;
+  if(isDeflate && typeof DecompressionStream !== 'undefined'){
+    try{
+      const ds = new DecompressionStream('deflate');
+      const w = ds.writable.getWriter();
+      w.write(bytes); w.close();
+      const outBuf = await new Response(ds.readable).arrayBuffer();
+      text = new TextDecoder('utf-8').decode(new Uint8Array(outBuf));
+      inflated = true;
+    }catch(e){ inflated = false; }
+  }
+  if(!inflated){
+    /* v3.10：S3D1_ 但內容其實係未壓縮原文（瀏覽器冇 CompressionStream 出嘅碼）照讀得返 */
     text = new TextDecoder('utf-8').decode(bytes);
   }
   const obj = JSON.parse(text);
@@ -2278,9 +2324,12 @@ function buildCharacters(sec, actor){
   const heroFo = heroOutfit();
   const list = [{ section: sec, actor_skin: actor, name: '主角' }];
   list[0].progress_award = heroProgress();
-  /* v3.9：每位角色（連主角）都喺 spec 帶住自己條 S3D1_ 碼，本機唔需要推 */
+  /* v3.9：每位角色（連主角）都喺 spec 帶住自己套制服，本機唔需要推。
+     v3.10：改傳「解碼後嘅物件」而唔係 S3D1_ base64 字串 —— 碼本身高熵，
+     5 條塞入 CMD 要 7,450 字元（爆 Windows 8,191 上限）；物件版只需 ~1,982。 */
   const heroCodeRaw = String(S.s3dRaw || '').trim();
-  if(heroCodeRaw) list[0].uniform_code = heroCodeRaw;
+  if(S.s3dDecoded) list[0].uniform = S.s3dDecoded;
+  else if(heroCodeRaw) list[0].uniform_code = heroCodeRaw;   /* 解唔到都照傳，runner 會大聲報錯 */
   if(heroSp) list[0].species = heroSp;
   if(heroFo) list[0].outfit = heroFo;
   if(heroPosture()) list[0].posture = heroPosture();
@@ -2301,7 +2350,8 @@ function buildCharacters(sec, actor){
     if(fo) entry.outfit = fo;
     if(po) entry.posture = po;
     const code = String(c.code || '').trim();
-    if(code) entry.uniform_code = code;
+    if(c.ref) entry.uniform = c.ref;
+    else if(code) entry.uniform_code = code;
     list.push(entry);
   });
   return list;
@@ -2397,6 +2447,116 @@ async function buildMethodACommand(){
   /* 版本防呆（v3.7）：舊 src 唔識 progress_award，會靜靜雞戴返標準獎章。 */
   const awardCheck = `python -c "import sys;sys.path.insert(0,'src');import scout3d_runner as r;print('[OK] 引擎支援進度性獎章' if callable(getattr(r,'_norm_progress_award',None)) else '[X] 你部機嘅 src 係舊版：請先 git pull origin main，否則揀咗嘅進度章唔會出現')"`;
   return `${cdPart}${versionCheck} && ${awardCheck} && python src/scout3d_runner.py --b64 ${b64}`;
+}
+
+/* ══════════════════════════════════════════════════════════════════
+   v3.10：CMD 長度防呆 ＋ 檔案模式
+   ──────────────────────────────────────────────────────────────────
+   Windows CMD 一句最長 8,191 字元（連 `python … --b64 ` 前綴一齊計）。
+   以前 5 位角色各帶一條 S3D1_ 碼 = 7,450 字元，加兩句長旁白就爆
+   「輸入資料太長」。而家：
+     1. 制服以「解碼後物件」入 spec（5 位由 7,450 → ~1,982 字元）
+     2. 長度計即時顯示，綠／黃／紅
+     3. 真係太長（或瀏覽器冇壓縮 API）就自動轉檔案模式，唔會貼完先知爆
+   ══════════════════════════════════════════════════════════════════ */
+const CMD_HARD_LIMIT = 8000;   /* 8191 係 CMD 硬上限，留 ~190 字元安全邊際 */
+
+function workdirInfo(){
+  const workdir = ($('f_workdir').value || '').trim().replace(/"/g, '');
+  const cdPart = workdir ? `cd /d "${workdir}" && ` : '';
+  const sep = workdir.includes('/') ? '/' : '\\';
+  const baseDir = workdir ? workdir.replace(/[\\/]+$/, '') : 'makemovie';
+  return { workdir, cdPart, sep, baseDir };
+}
+
+function specFileName(spec){
+  const id = String((spec && spec.episode_id) || 'episode').replace(/[^a-zA-Z0-9_-]+/g, '_');
+  return `spec_${id}.json`;
+}
+
+function specFileTarget(spec){
+  const { sep, baseDir } = workdirInfo();
+  return `${baseDir}${sep}episodes${sep}${specFileName(spec)}`;
+}
+
+/* 檔案模式：唔受 8,191 限制，因為長內容放喺檔案度 */
+function buildSpecFileCommand(spec){
+  const { cdPart, sep } = workdirInfo();
+  return `${cdPart}python src/scout3d_runner.py --spec episodes${sep}${specFileName(spec)}`;
+}
+
+function payloadCanCompress(){
+  return typeof CompressionStream !== 'undefined';
+}
+
+function renderCmdMeter(spec){
+  const el = $('cmdMeter');
+  const cmdLen = String(S.latestCmd || '').length;
+  const noZip = !payloadCanCompress();
+  /* 判斷只睇真實長度（唔靠估）：有冇壓縮 API 都一樣，長過 8,000 就轉檔案模式 */
+  const over = cmdLen > CMD_HARD_LIMIT;
+  const warn = !over && cmdLen > CMD_HARD_LIMIT - 900;
+  S.cmdOver = over;
+  if($('cmdFilePath') && spec) $('cmdFilePath').textContent = specFileTarget(spec);
+  if($('cmdFilePreview')) $('cmdFilePreview').textContent = S.latestFileCmd || '';
+  if($('cmdFileRow')) $('cmdFileRow').classList.toggle('on', over || warn);
+  if($('btnCopyCmd')){
+    $('btnCopyCmd').textContent = over
+      ? '📋 一鍵複製「檔案模式」出片指令（指令太長・自動轉用檔案）'
+      : '📋 一鍵複製 CMD 出片指令（連廣東話配音＋右下角水印）';
+  }
+  if(!el) return;
+  el.className = 'cmd-meter ' + (over ? 'over' : (warn ? 'warn' : 'ok'));
+  const noZipNote = noZip ? '（⚠️ 此瀏覽器冇壓縮 API，指令比正常大 33%；一鍵貼 CMD 請用 Chrome／Edge 最新版）' : '';
+  if(over){
+    el.textContent = `⛔ 指令 ${cmdLen.toLocaleString()} 字元 · 超過 Windows CMD 8,191 上限 → 已自動轉下面「檔案模式」（唔限長度）${noZipNote}`;
+  }else if(warn){
+    el.textContent = `⚠️ 指令 ${cmdLen.toLocaleString()} / 8,191 字元 · 接近上限，再加角色／鏡頭就會爆，建議先用檔案模式${noZipNote}`;
+  }else{
+    el.textContent = `✅ 指令 ${cmdLen.toLocaleString()} / 8,191 字元 · 可以放心 Right-click 貼入 CMD${noZipNote}`;
+  }
+}
+
+function downloadSpecJson(spec){
+  const json = JSON.stringify(spec || S.latestSpec || buildEpisodeSpec(), null, 1);
+  const name = specFileName(spec || S.latestSpec || {});
+  try{
+    const blob = new Blob([json], { type: 'application/json;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url; a.download = name;
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(() => { try{ URL.revokeObjectURL(url); }catch(e){} a.remove(); }, 1500);
+    return name;
+  }catch(e){
+    /* 舊環境／無 Blob URL：退用 data URI */
+    const a = document.createElement('a');
+    a.href = 'data:application/json;charset=utf-8,' + encodeURIComponent(json);
+    a.download = name;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    return name;
+  }
+}
+
+async function copyText(text){
+  try{
+    await navigator.clipboard.writeText(text);
+    return true;
+  }catch(e){
+    try{
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed'; ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      ta.remove();
+      return true;
+    }catch(e2){ return false; }
+  }
 }
 
 /* ══════════════════════════════════════════════════════════════════
@@ -3016,7 +3176,10 @@ async function refreshAllOutputs(){
   const cmd = await buildMethodACommand();
   if(mySeq !== cmdSeq) return;
   S.latestCmd = cmd;
+  S.latestSpec = spec;
+  S.latestFileCmd = buildSpecFileCommand(spec);
   $('cmdPreview').textContent = cmd;
+  renderCmdMeter(spec);
   renderCastRefStatus();
   saveDraft();
 }
@@ -3303,10 +3466,20 @@ function bindEvents(){
       showToast('⛔ 制服碼有問題：' + problems[0]);
       return;
     }
-    try{
-      await navigator.clipboard.writeText(S.latestCmd);
+    /* v3.10：太長就唔好再貼一條註定爆嘅指令 —— 自動下載 spec 檔 + 複製短指令 */
+    if(S.cmdOver){
+      const spec = S.latestSpec || buildEpisodeSpec();
+      const name = downloadSpecJson(spec);
+      const okCopy = await copyText(S.latestFileCmd);
+      showToast(okCopy
+        ? `📁 指令太長（超過 CMD 8,191 字元）：已下載 ${name} ＋ 複製檔案模式指令。將檔案放入 makemovie\\episodes\\ 再貼入 CMD`
+        : `📁 指令太長：已下載 ${name}，請手動複製下面「檔案模式」指令`);
+      return;
+    }
+    const ok = await copyText(S.latestCmd);
+    if(ok){
       showToast('✅ 已複製 CMD 出片指令！去 CMD Right-click 貼上按 Enter 即刻整片');
-    }catch(e){
+    }else{
       const range = document.createRange();
       range.selectNodeContents($('cmdPreview'));
       const sel = window.getSelection();
@@ -3316,6 +3489,24 @@ function bindEvents(){
       showToast('✅ 已選取並複製 CMD 指令！');
     }
   });
+
+  /* v3.10：檔案模式（超長 spec 嘅逃生門） */
+  if($('btnSaveSpec')){
+    $('btnSaveSpec').addEventListener('click', () => {
+      const spec = S.latestSpec || buildEpisodeSpec();
+      const name = downloadSpecJson(spec);
+      showToast(`⬇️ 已下載 ${name} —— 放入 makemovie\\episodes\\ 之後，貼「檔案模式」指令即出片`);
+    });
+  }
+  if($('btnCopyFileCmd')){
+    $('btnCopyFileCmd').addEventListener('click', async () => {
+      if(!S.latestFileCmd) S.latestFileCmd = buildSpecFileCommand(S.latestSpec || buildEpisodeSpec());
+      const ok = await copyText(S.latestFileCmd);
+      showToast(ok
+        ? '📋 已複製檔案模式指令（記得先將 spec 檔放入 makemovie\\episodes\\）'
+        : '📋 複製唔到，請手動揀下面嗰行指令');
+    });
+  }
 }
 
 async function runSelfTest(){
@@ -3328,7 +3519,8 @@ async function runSelfTest(){
   const decoded = await decodeS3dCode(sampleS3d);
   checks.push(['S3D1 穿搭碼編解碼', !!(decoded && decoded.badges && decoded.badges.length === 10)]);
   const sampleCmd = await buildMethodACommand();
-  checks.push(['CMD 短碼輸出', sampleCmd.includes('src/scout3d_runner.py --b64 z_')]);
+  /* v3.10：有 CompressionStream 就 z_（zlib），冇就老實 u_（未壓縮）—— 兩個都係合法輸出 */
+  checks.push(['CMD 短碼輸出', /src\/scout3d_runner\.py --b64 (z_|u_)/.test(sampleCmd)]);
   const pureStoryPrompt = buildStoryPrompt('ai');
   checks.push(['主題提示零廣告', /唔准加任何產品/.test(pureStoryPrompt) && /自由場景：由你自己砌/.test(pureStoryPrompt)]);
   checks.push(['AI 自由場景 primitives', SCENE_KINDS.length === 11 && BP_SHAPES.length === 6 && !!normSceneClient({objects:[{shape:'ring',size:[1,0.1]}]})]);
@@ -3380,10 +3572,60 @@ async function runSelfTest(){
   })();
   S.s3dRaw = backupRaw; S.s3dDecoded = backupDec; S.cast = backupCast;
   checks.push(['幾位角色＝幾條制服碼', refCast.length === 3
-    && refCast.every(c => !!c.uniform_code)
+    && refCast.every(c => !!c.uniform)
     && refCast[0].section === 'scout' && refCast[2].section === 'sea_scout'
     && sectionFromRef(seaDec) === 'sea_scout']);
   checks.push(['壞碼唔會靜靜雞出片', badProblems.length === 1]);
+
+  /* v3.10：CMD 長度防呆（Windows 一句上限 8,191 字元） */
+  const castBackupV310 = S.cast;
+  const fiveCast = [];
+  for(let i = 0; i < 4; i++){
+    fiveCast.push({
+      section: 'scout', code: '',
+      ref: Object.assign({}, s3dSampleDec, {
+        gender: i % 2 ? 'F' : 'M',
+        unit: Object.assign({}, s3dSampleDec.unit, { troopNo: String(120 + i) })
+      })
+    });
+  }
+  S.s3dRaw = s3dSample;
+  S.s3dDecoded = s3dSampleDec;
+  S.cast = fiveCast;
+  const spec5 = buildEpisodeSpec();
+  const spec5Json = JSON.stringify(spec5);
+  const b64Five = await compressJsonWithPrefix('z_', spec5);
+  const fileCmd = buildSpecFileCommand(spec5);
+  S.s3dRaw = backupRaw; S.s3dDecoded = backupDec; S.cast = castBackupV310;
+  const canZipV310 = payloadCanCompress();
+  checks.push(['5 位角色指令貼得入 CMD', spec5.characters.length === 5
+    && spec5.characters.every(c => c.uniform && typeof c.uniform === 'object')
+    && (!canZipV310 || b64Five.length < CMD_HARD_LIMIT)]);
+  checks.push(['制服以物件傳（唔再塞 base64）', spec5Json.indexOf('S3D1_') === -1
+    && spec5Json.indexOf('uniform_code') === -1]);
+  checks.push(['檔案模式指令', /--spec episodes[\\/]spec_/.test(fileCmd)]);
+
+  /* 冇壓縮 API 嘅瀏覽器：一定要老實講，唔可以扮 z_ */
+  const hadCS = window.CompressionStream;
+  let noZipDetected = false;
+  let noZipPrefix = '';
+  try{
+    delete window.CompressionStream;
+    noZipDetected = !payloadCanCompress();
+    noZipPrefix = (await compressJsonWithPrefix('z_', { a: 1 })).slice(0, 2);
+  }catch(e){}
+  if(hadCS) window.CompressionStream = hadCS;
+  checks.push(['冇壓縮 API 唔會扮 z_', noZipDetected === true && noZipPrefix === 'u_']);
+
+  /* 超長指令：一定要轉檔案模式（紅燈），唔可以照叫你貼 */
+  const cmdBackupV310 = S.latestCmd;
+  S.latestCmd = 'python src/scout3d_runner.py --b64 z_' + 'A'.repeat(CMD_HARD_LIMIT);
+  renderCmdMeter(spec5);
+  const overFlag = S.cmdOver === true && $('cmdMeter').className.indexOf('over') >= 0
+    && $('cmdFileRow').className.indexOf('on') >= 0;
+  S.latestCmd = cmdBackupV310;
+  renderCmdMeter(buildEpisodeSpec());
+  checks.push(['長度計會轉檔案模式', overFlag === true && $('cmdMeter').textContent.indexOf('8,191') >= 0]);
   const ok = checks.every(c => c[1]);
   if(typeof window !== 'undefined') window.__LASTCHECKS = checks;
   $('selfTest').textContent = `© SCOUT SYSTEM · 3D 主題故事影片生成器 ${APP_VERSION} · 自檢 ${ok ? '通過 ✓' : '異常'}（${checks.map(c=>c[0]).join(' · ')}）`;

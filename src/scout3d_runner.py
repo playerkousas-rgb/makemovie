@@ -603,6 +603,8 @@ class UniformCodeError(Exception):
 
 def _looks_like_s3d_code(value: Any) -> bool:
     """同 HTML 一樣：只有 S3D1_／S3D_／{...} 先當係穿搭碼，其餘當支部字串。"""
+    if isinstance(value, dict):      # v3.10：已解碼嘅制服物件（uniform）唔係「碼」
+        return False
     text = str(value or "").strip()
     return text[:5].upper().startswith(("S3D1_", "S3D_")) or text.startswith("{")
 
@@ -896,8 +898,15 @@ def normalize_episode_spec(raw: Dict[str, Any], subtitle_override: Optional[Dict
     if explicit_cast:
         for i, item in enumerate(list(cast_raw)[:5]):
             c = item if isinstance(item, dict) else {"section": item}
-            raw_ref = c.get("section") or c.get("story_section") or c.get("uniform")
+            raw_ref = c.get("section") or c.get("story_section")
             code_raw = c.get("s3d_code") or c.get("s3d_custom")
+            # v3.10：HTML 改為直接傳「解碼後嘅制服物件」（`uniform`），
+            # 令 CMD 由 5 條 base64 碼（~7.4k 字元）跌到 ~2k，唔會爆 Windows 8,191 上限。
+            uni_field = c.get("uniform")
+            if isinstance(uni_field, dict) and uni_field:
+                code_raw = code_raw or uni_field
+            elif isinstance(uni_field, str) and uni_field.strip() and not raw_ref:
+                raw_ref = uni_field
             uniform_code = c.get("uniform_code")
             if code_raw is None and isinstance(uniform_code, str) and uniform_code.strip().upper().startswith(("S3D", "{")):
                 code_raw = uniform_code
@@ -3552,10 +3561,23 @@ def cli_run_from_episode_script(raw_spec: Dict[str, Any], subtitle_lines: Dict[i
 
 
 def decode_b64_spec(b64_str: str) -> Dict[str, Any]:
-    s = b64_str.strip()
+    """Decode the `--b64` payload.
+
+    v3.10：唔再假設一定有壓縮。
+    - `z_` = zlib（HTML 用 CompressionStream 嘅正常情況）
+    - `u_` = 未壓縮 URL-safe base64（瀏覽器冇 CompressionStream 時嘅老實前綴）
+    - 冇前綴 = 照試 zlib，再退做原文 JSON
+    """
+    s = str(b64_str or "").strip()
+    if s.startswith("--b64 "):
+        s = s[len("--b64 "):].strip()
+    if not s:
+        raise ValueError("--b64 收到空內容")
     is_zlib = False
     if s.startswith("z_"):
         is_zlib = True
+        s = s[2:]
+    elif s.startswith("u_"):
         s = s[2:]
     s = s.replace("+", "-").replace("/", "_")
     pad = "=" * ((4 - len(s) % 4) % 4)
@@ -3564,8 +3586,34 @@ def decode_b64_spec(b64_str: str) -> Dict[str, Any]:
         try:
             raw_bytes = zlib.decompress(raw_bytes)
         except zlib.error:
-            raw_bytes = zlib.decompress(raw_bytes, -zlib.MAX_WBITS)
+            try:
+                raw_bytes = zlib.decompress(raw_bytes, -zlib.MAX_WBITS)
+            except zlib.error:
+                # 有啲瀏覽器寫住 z_ 但其實冇壓縮（v3.9 之前嘅 fallback bug）
+                pass
     return json.loads(raw_bytes.decode("utf-8"))
+
+
+def read_payload_source(value: str) -> str:
+    """`--b64 @run_cmd.txt`（或者成條貼落檔案嘅 CMD）→ 真正嘅 payload 字串。
+
+    Windows CMD 一句最多 ~8,191 字元，所以長 spec 要經檔案傳。
+    檔案入面可以淨係 payload，亦可以係成條 CMD（會自動搵 `--b64` 後面嗰段）。
+    """
+    raw = str(value or "").strip()
+    if not raw.startswith("@"):
+        return raw
+    path = Path(raw[1:].strip().strip('"')).expanduser()
+    if not path.exists():
+        raise SystemExit(f"[scout3d-runner] 搵唔到 payload 檔：{path}")
+    text = path.read_text(encoding="utf-8", errors="replace").strip()
+    if not text:
+        raise SystemExit(f"[scout3d-runner] payload 檔係空嘅：{path}")
+    m = re.search(r"--b64\s+(\S+)", text)
+    if m:
+        return m.group(1)
+    # 冇 `--b64` 字樣：當成純 payload（可能係多行，去掉所有空白）
+    return "".join(text.split())
 
 
 def main() -> None:
@@ -3575,7 +3623,8 @@ def main() -> None:
     parser = argparse.ArgumentParser(
         description="Universal SCOUT 3D Episode Runner — paste `--b64 <payload>` directly in Windows CMD or pass `--spec <file.json>`!"
     )
-    parser.add_argument("--b64", type=str, default="", help="URL-safe or standard Base64 UTF-8 JSON episode payload (zero-file CMD execution!).")
+    parser.add_argument("--b64", type=str, default="", help="URL-safe or standard Base64 UTF-8 JSON episode payload (zero-file CMD execution!). Use `--b64 @file.txt` when the spec is longer than the Windows CMD limit.")  # noqa: E501
+    parser.add_argument("--b64file", type=str, default="", help="v3.10: read the `--b64` payload from a file (avoids the ~8,191-char Windows CMD limit).")
     parser.add_argument("--spec", type=str, default="", help="Path to an episode .json spec file.")
     parser.add_argument("--voice", type=str, default="", help="Cantonese TTS voice override (zh-HK-HiuMaanNeural, zh-HK-HiuGaaiNeural, zh-HK-WanLungNeural, none).")
     parser.add_argument("--no-voice", action="store_true", help="Disable Cantonese voiceover and render BGM only.")
@@ -3630,10 +3679,19 @@ def main() -> None:
         print("scene 層可用：objects, sky{top,bottom}, floor{color,y}|false, framing, float, cast")
         return
 
-    if args.b64:
-        raw_spec = decode_b64_spec(args.b64)
+    if args.b64 or args.b64file:
+        # `--b64file run_cmd.txt` 同 `--b64 @run_cmd.txt` 都可以；檔案入面成條 CMD 都食
+        payload_src = ("@" + args.b64file.strip().strip('"')) if args.b64file else args.b64
+        raw_spec = decode_b64_spec(read_payload_source(payload_src))
     elif args.spec:
-        raw_spec = json.loads(Path(args.spec).read_text(encoding="utf-8"))
+        _spec_text = Path(args.spec).read_text(encoding="utf-8-sig")
+        try:
+            raw_spec = json.loads(_spec_text)
+        except json.JSONDecodeError:
+            # v3.10：檔案入面放 z_ / u_ payload 都照食（HTML「下載 spec 檔」兩種格式都出得）
+            raw_spec = decode_b64_spec(read_payload_source(_spec_text))
+        if not isinstance(raw_spec, dict):
+            raise SystemExit(f"[scout3d-runner] --spec 檔案格式唔啱：{args.spec}")
     else:
         parser.error("Provide either `--b64 <BASE64_JSON>` (paste directly in CMD) or `--spec <episode.json>`.")
         return

@@ -398,7 +398,11 @@ def decode_s3d_code(raw_val: Union[str, Dict[str, Any], None]) -> Optional[Dict[
             try:
                 raw_bytes = zlib.decompress(raw_bytes)
             except zlib.error:
-                raw_bytes = zlib.decompress(raw_bytes, -zlib.MAX_WBITS)
+                try:
+                    raw_bytes = zlib.decompress(raw_bytes, -zlib.MAX_WBITS)
+                except zlib.error:
+                    # v3.10：有啲瀏覽器冇 CompressionStream，`S3D1_` 其實係未壓縮原文
+                    pass
         obj = json.loads(raw_bytes.decode("utf-8"))
     except Exception:
         return None
