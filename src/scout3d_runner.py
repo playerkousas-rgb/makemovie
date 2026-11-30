@@ -866,6 +866,10 @@ def normalize_episode_spec(raw: Dict[str, Any], subtitle_override: Optional[Dict
     # 以及自己嘅 SCOUT 3D 制服穿搭碼（S3D1_... / JSON）。
     # 冇 `characters` 嘅舊 spec 會自動變成單一主角，行為同以前完全一樣。
     # ------------------------------------------------------------------
+    # v3.7：進度性獎章（童軍／海／空）—— 之前冇得揀，成個支部都冇進度章
+    default_progress_award = _norm_progress_award(
+        raw.get("progress_award") or raw.get("progress") or raw.get("progress_award_level")
+    ) or "standard"
     default_species = _norm_species(raw.get("species") or raw.get("animal"))
     default_posture = _norm_posture(raw.get("posture") or raw.get("pose") or raw.get("gait"))
     default_outfit = _norm_outfit(raw.get("outfit") or raw.get("clothes") or raw.get("costume"))
@@ -925,10 +929,12 @@ def normalize_episode_spec(raw: Dict[str, Any], subtitle_override: Optional[Dict
                 outfit_i = default_outfit
             fur_i = c.get("fur") or c.get("fur_color") or (default_fur if i == 0 else None)
             posture_i = _norm_posture(c.get("posture") or c.get("pose") or c.get("gait") or (default_posture if i == 0 else "biped"))
+            prog_i = _norm_progress_award(c.get("progress_award") or c.get("progress")) or default_progress_award
             ep_cast.append(_make_actor(
                 sec, skin, gen_i, hat_i, sash_i, style_i, code,
                 _sanitize_text_for_font(str(c.get("name") or f"角色{i + 1}"))[:12],
                 species=sp_i, outfit=outfit_i, fur=fur_i, posture=posture_i,
+                progress_award=prog_i,
             ))
         hero0 = ep_cast[0]
         default_section = hero0["section"]
@@ -942,7 +948,7 @@ def normalize_episode_spec(raw: Dict[str, Any], subtitle_override: Optional[Dict
             default_section, ep_actor_skin, default_gender, default_hat, default_sash,
             hero_style, s3d_custom, "主角",
             species=default_species, outfit=default_outfit, fur=default_fur,
-            posture=default_posture,
+            posture=default_posture, progress_award=default_progress_award,
         )]
 
     default_camera = _norm_camera(raw.get("camera") or raw.get("camera_move") or raw.get("default_camera"))
@@ -1239,6 +1245,7 @@ def _make_actor(
     outfit: Optional[Dict[str, str]] = None,
     fur: Optional[str] = None,
     posture: str = "biped",
+    progress_award: str = "",
 ) -> Dict[str, Any]:
     """Build a normalized cast member dict used by the story scene renderer."""
     sec = section if section in SECTION_STYLES else "scout"
@@ -1259,6 +1266,7 @@ def _make_actor(
         "posture": _norm_posture(posture),
         "outfit": outfit,
         "fur": _species_fur_hex(_norm_species(species), fur) if _norm_species(species) else "",
+        "progress_award": _norm_progress_award(progress_award),
     }
 
 
@@ -1285,6 +1293,25 @@ _OUTFIT_STYLE_ALIASES = {
     "cloak": "cape", "斗篷": "cape", "披風": "cape",
     "coat": "raincoat", "雨衣": "raincoat",
 }
+
+
+_PROGRESS_AWARD_KEYS = ("none", "pathfinder", "standard", "advanced", "chief")
+_PROGRESS_AWARD_ALIASES = {
+    "none": "none", "no": "none", "off": "none", "nil": "none",
+    "冇": "none", "無": "none", "唔戴": "none", "未考獲": "none",
+    "pathfinder": "pathfinder", "探索": "pathfinder", "童軍探索獎章": "pathfinder", "explore": "pathfinder",
+    "standard": "standard", "標準": "standard", "童軍標準獎章": "standard",
+    "advanced": "advanced", "高級": "advanced", "童軍高級獎章": "advanced",
+    "chief": "chief", "總領袖": "chief", "總領袖獎章": "chief", "chiesf": "chief",
+}
+
+
+def _norm_progress_award(value: Any) -> str:
+    """童軍／海事／航空童軍嘅進度性獎章級別（none／pathfinder／standard／advanced／chief）。"""
+    key = str(value or "").strip().lower()
+    if not key:
+        return ""
+    return _PROGRESS_AWARD_ALIASES.get(key, "")
 
 
 def _norm_posture(value: Any) -> str:
@@ -1427,6 +1454,7 @@ def _draw_actor(
         s3d_custom=actor.get("s3d_custom"),
         actor_skin=str(actor.get("skin") or "human"),
         outfit=actor.get("outfit") if casual else None,
+        progress_award=actor.get("progress_award"),
     )
 
 
@@ -2073,6 +2101,8 @@ def render_shot_3d_frame(spec: Dict[str, Any], frame_idx: int) -> Image.Image:
     gen = sh["gender"]
     sh_hat = sh.get("hat")
     s3d_custom = spec.get("s3d_custom")
+    # v3.7：制服示範／特寫 preset 唔經 _draw_actor，要自己帶住進度章級別
+    hero_award = ((spec.get("characters") or [{}])[0] or {}).get("progress_award")
     hero_style = "blocky" if sh["style_mode"] == "blocky" else "bobo"
     if sh.get("show_sash") is not None:
         sec_has_sash = float(sh["show_sash"]) if sec in ("scout", "sea_scout", "air_scout") else 0.0
@@ -2346,6 +2376,7 @@ def render_shot_3d_frame(spec: Dict[str, Any], frame_idx: int) -> Image.Image:
             salute=0.0, badge_mode="wrong", show_sash=0.0,
             section=sec, gender=gen, hat=sh_hat, t_sec=t,
             s3d_custom=s3d_custom,
+            progress_award=hero_award,
         )
         draw_leader_figure(sc, v3(0.86, 0.0, -0.15), yaw_deg=-24.0, scale=0.92, mood="scold", t_sec=t)
         return sc.render()
@@ -2397,6 +2428,7 @@ def render_shot_3d_frame(spec: Dict[str, Any], frame_idx: int) -> Image.Image:
             badge_progress=prog_map, show_sash=sash_vis,
             section=sec, gender=gen, hat=sh_hat, t_sec=t,
             s3d_custom=s3d_custom,
+            progress_award=hero_award,
         )
         if do_morph and (morph_u - 0.06) <= u <= (morph_u + 0.08):
             ru = (u - (morph_u - 0.06)) / 0.14
@@ -2430,6 +2462,7 @@ def render_shot_3d_frame(spec: Dict[str, Any], frame_idx: int) -> Image.Image:
             section=sec, gender=gen, hat=sh_hat, t_sec=t,
             highlight_slots=("membership", "hongKong", "progressAward", "ventureAward", "award", "serviceStars", "nameTag"),
             s3d_custom=s3d_custom,
+            progress_award=hero_award,
         )
         return sc.render()
 
@@ -2455,6 +2488,7 @@ def render_shot_3d_frame(spec: Dict[str, Any], frame_idx: int) -> Image.Image:
             section=sec, gender=gen, hat=sh_hat, t_sec=t,
             highlight_slots=("troop", "region", "district", "patrol", "meritorious"),
             s3d_custom=s3d_custom,
+            progress_award=hero_award,
         )
         return sc.render()
 
@@ -2479,6 +2513,7 @@ def render_shot_3d_frame(spec: Dict[str, Any], frame_idx: int) -> Image.Image:
             salute=0.0, badge_mode="correct", show_sash=sec_has_sash,
             section=sec, gender=gen, hat=sh_hat, t_sec=t,
             s3d_custom=s3d_custom,
+            progress_award=hero_award,
         )
         return sc.render()
 
@@ -2502,6 +2537,7 @@ def render_shot_3d_frame(spec: Dict[str, Any], frame_idx: int) -> Image.Image:
             salute=0.0, badge_mode="correct", show_sash=sec_has_sash,
             section=sec, gender=gen, hat=sh_hat, t_sec=t,
             s3d_custom=s3d_custom,
+            progress_award=hero_award,
         )
         draw_leader_figure(sc, v3(0.66, 0.0, 0.02), yaw_deg=-24.0, scale=0.92, mood="praise", t_sec=t)
         return sc.render()
@@ -2529,6 +2565,7 @@ def render_shot_3d_frame(spec: Dict[str, Any], frame_idx: int) -> Image.Image:
             salute=0.0, badge_mode="correct", show_sash=sec_has_sash,
             section=sec, gender=gen, hat=sh_hat, t_sec=t,
             s3d_custom=s3d_custom,
+            progress_award=hero_award,
         )
         for sp_i in range(4):
             ang = lt * 3.2 + sp_i * (math.pi * 0.5)
@@ -2594,6 +2631,7 @@ def render_shot_3d_frame(spec: Dict[str, Any], frame_idx: int) -> Image.Image:
             badge_mode="correct", show_sash=sec_has_sash,
             section=sec, gender=gen, hat=sh_hat, t_sec=t,
             s3d_custom=s3d_custom,
+            progress_award=hero_award,
         )
         draw_leader_figure(sc, v3(0.88, 0.0, -0.05), yaw_deg=-22.0, scale=0.88, mood="praise", t_sec=t)
         return sc.render()
@@ -2618,6 +2656,7 @@ def render_shot_3d_frame(spec: Dict[str, Any], frame_idx: int) -> Image.Image:
             salute=0.0, badge_mode="correct", show_sash=sec_has_sash,
             section=sec, gender=gen, hat=sh_hat, t_sec=t,
             s3d_custom=s3d_custom,
+            progress_award=hero_award,
         )
         return sc.render()
 
@@ -2643,6 +2682,7 @@ def render_shot_3d_frame(spec: Dict[str, Any], frame_idx: int) -> Image.Image:
             salute=sal_u, badge_mode="correct", show_sash=sec_has_sash,
             section=sec, gender=gen, hat=sh_hat, t_sec=t,
             s3d_custom=s3d_custom,
+            progress_award=hero_award,
         )
         return sc.render()
 
@@ -2666,6 +2706,7 @@ def render_shot_3d_frame(spec: Dict[str, Any], frame_idx: int) -> Image.Image:
         salute=salute_u, badge_mode="correct", show_sash=sec_has_sash,
         section=sec, gender=gen, hat=sh_hat, t_sec=t,
         s3d_custom=s3d_custom,
+        progress_award=hero_award,
     )
     draw_turntable_pedestal(sc, (-0.02, 0.28), y_top=0.13, radius=0.70)
     draw_scout_figure(
@@ -2675,6 +2716,7 @@ def render_shot_3d_frame(spec: Dict[str, Any], frame_idx: int) -> Image.Image:
         salute=salute_u, badge_mode="correct", show_sash=sec_has_sash,
         section=sec, gender=gen, hat=sh_hat, t_sec=t,
         s3d_custom=s3d_custom,
+        progress_award=hero_award,
     )
     draw_leader_figure(sc, v3(0.90, 0.0, -0.06), yaw_deg=-20.0, scale=0.88, mood="praise", t_sec=t)
     return sc.render()
