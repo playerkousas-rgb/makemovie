@@ -1723,6 +1723,23 @@
                 ]
               },
               {
+                "key": "progressAward-standard",
+                "id": "progressAward",
+                "zh": "進度性獎章",
+                "mount": "torso",
+                "onSash": false,
+                "facing": "front",
+                "shape": "rect",
+                "w": 4,
+                "h": 4,
+                "art": "extra/scout_progress_standard.png",
+                "x": -8.6,
+                "y": 102.5,
+                "z": 8.5,
+                "rotZ": 0,
+                "rot": null
+              },
+              {
                 "key": "serviceStar-two",
                 "id": "serviceStar",
                 "zh": "服務年星",
@@ -1807,27 +1824,6 @@
                 "art": "scout_prof/interest_camp_cook.png",
                 "x": 1.99,
                 "y": 110.55,
-                "z": 8.69,
-                "rotZ": 0.19473756256543262,
-                "rot": [
-                  0,
-                  0,
-                  0.19473756256543262
-                ]
-              },
-              {
-                "key": "profInterestCyclist",
-                "id": "profInterestCyclist",
-                "zh": "單車章",
-                "mount": "torso",
-                "onSash": true,
-                "facing": "front",
-                "shape": "rect",
-                "w": 5.01,
-                "h": 5.01,
-                "art": "scout_prof/interest_cyclist.png",
-                "x": -8.19,
-                "y": 102.43,
                 "z": 8.69,
                 "rotZ": 0.19473756256543262,
                 "rot": [
@@ -1933,27 +1929,6 @@
                 "art": "scout_prof/pursuit_camper.png",
                 "x": 3.44,
                 "y": 119.79,
-                "z": 8.69,
-                "rotZ": 0.19473756256543262,
-                "rot": [
-                  0,
-                  0,
-                  0.19473756256543262
-                ]
-              },
-              {
-                "key": "profPursuitMapReader",
-                "id": "profPursuitMapReader",
-                "zh": "地圖閱讀章",
-                "mount": "torso",
-                "onSash": true,
-                "facing": "front",
-                "shape": "rect",
-                "w": 5.01,
-                "h": 5.01,
-                "art": "scout_prof/pursuit_map_reader.png",
-                "x": 6.72,
-                "y": 117.6,
                 "z": 8.69,
                 "rotZ": 0.19473756256543262,
                 "rot": [
@@ -2207,6 +2182,23 @@
                   0,
                   1
                 ]
+              },
+              {
+                "key": "progressAward-standard",
+                "id": "progressAward",
+                "zh": "進度性獎章",
+                "mount": "torso",
+                "onSash": false,
+                "facing": "front",
+                "shape": "rect",
+                "w": 4,
+                "h": 4,
+                "art": "extra/scout_progress_standard.png",
+                "x": -8.6,
+                "y": 102.5,
+                "z": 8.5,
+                "rotZ": 0,
+                "rot": null
               },
               {
                 "key": "serviceStar-two",
@@ -2658,6 +2650,23 @@
                 ]
               },
               {
+                "key": "progressAward-standard",
+                "id": "progressAward",
+                "zh": "進度性獎章",
+                "mount": "torso",
+                "onSash": false,
+                "facing": "front",
+                "shape": "rect",
+                "w": 4,
+                "h": 4,
+                "art": "extra/scout_progress_standard.png",
+                "x": -8.6,
+                "y": 102.5,
+                "z": 8.5,
+                "rotZ": 0,
+                "rot": null
+              },
+              {
                 "key": "serviceStar-two",
                 "id": "serviceStar",
                 "zh": "服務年星",
@@ -2742,27 +2751,6 @@
                 "art": "scout_prof/interest_camp_cook.png",
                 "x": 1.79,
                 "y": 110.4,
-                "z": 8.69,
-                "rotZ": 0.21263645975823042,
-                "rot": [
-                  0,
-                  0,
-                  0.21263645975823042
-                ]
-              },
-              {
-                "key": "profInterestCyclist",
-                "id": "profInterestCyclist",
-                "zh": "單車章",
-                "mount": "torso",
-                "onSash": true,
-                "facing": "front",
-                "shape": "rect",
-                "w": 5.01,
-                "h": 5.01,
-                "art": "scout_prof/interest_cyclist.png",
-                "x": -8.25,
-                "y": 102.1,
                 "z": 8.69,
                 "rotZ": 0.21263645975823042,
                 "rot": [
@@ -2868,27 +2856,6 @@
                 "art": "scout_prof/pursuit_camper.png",
                 "x": 3.07,
                 "y": 119.66,
-                "z": 8.69,
-                "rotZ": 0.21263645975823042,
-                "rot": [
-                  0,
-                  0,
-                  0.21263645975823042
-                ]
-              },
-              {
-                "key": "profPursuitMapReader",
-                "id": "profPursuitMapReader",
-                "zh": "地圖閱讀章",
-                "mount": "torso",
-                "onSash": true,
-                "facing": "front",
-                "shape": "rect",
-                "w": 5.01,
-                "h": 5.01,
-                "art": "scout_prof/pursuit_map_reader.png",
-                "x": 6.39,
-                "y": 117.53,
                 "z": 8.69,
                 "rotZ": 0.21263645975823042,
                 "rot": [
@@ -3142,6 +3109,23 @@
                   0,
                   1
                 ]
+              },
+              {
+                "key": "progressAward-standard",
+                "id": "progressAward",
+                "zh": "進度性獎章",
+                "mount": "torso",
+                "onSash": false,
+                "facing": "front",
+                "shape": "rect",
+                "w": 4,
+                "h": 4,
+                "art": "extra/scout_progress_standard.png",
+                "x": -8.6,
+                "y": 102.5,
+                "z": 8.5,
+                "rotZ": 0,
+                "rot": null
               },
               {
                 "key": "serviceStar-two",
@@ -3611,6 +3595,23 @@
                 ]
               },
               {
+                "key": "progressAward-standard",
+                "id": "progressAward",
+                "zh": "進度性獎章",
+                "mount": "torso",
+                "onSash": false,
+                "facing": "front",
+                "shape": "rect",
+                "w": 4,
+                "h": 4,
+                "art": "extra/scout_progress_standard.png",
+                "x": -8.6,
+                "y": 102.5,
+                "z": 8.5,
+                "rotZ": 0,
+                "rot": null
+              },
+              {
                 "key": "ventureLink",
                 "id": "ventureLink",
                 "zh": "深資童軍先修章",
@@ -3661,27 +3662,6 @@
                 "art": "scout_prof/interest_camp_cook.png",
                 "x": 1.99,
                 "y": 110.55,
-                "z": 8.69,
-                "rotZ": 0.19473756256543262,
-                "rot": [
-                  0,
-                  0,
-                  0.19473756256543262
-                ]
-              },
-              {
-                "key": "profInterestCyclist",
-                "id": "profInterestCyclist",
-                "zh": "單車章",
-                "mount": "torso",
-                "onSash": true,
-                "facing": "front",
-                "shape": "rect",
-                "w": 5.01,
-                "h": 5.01,
-                "art": "scout_prof/interest_cyclist.png",
-                "x": -8.19,
-                "y": 102.43,
                 "z": 8.69,
                 "rotZ": 0.19473756256543262,
                 "rot": [
@@ -3787,27 +3767,6 @@
                 "art": "scout_prof/pursuit_camper.png",
                 "x": 3.44,
                 "y": 119.79,
-                "z": 8.69,
-                "rotZ": 0.19473756256543262,
-                "rot": [
-                  0,
-                  0,
-                  0.19473756256543262
-                ]
-              },
-              {
-                "key": "profPursuitMapReader",
-                "id": "profPursuitMapReader",
-                "zh": "地圖閱讀章",
-                "mount": "torso",
-                "onSash": true,
-                "facing": "front",
-                "shape": "rect",
-                "w": 5.01,
-                "h": 5.01,
-                "art": "scout_prof/pursuit_map_reader.png",
-                "x": 6.72,
-                "y": 117.6,
                 "z": 8.69,
                 "rotZ": 0.19473756256543262,
                 "rot": [
@@ -4152,6 +4111,23 @@
                 ]
               },
               {
+                "key": "progressAward-standard",
+                "id": "progressAward",
+                "zh": "進度性獎章",
+                "mount": "torso",
+                "onSash": false,
+                "facing": "front",
+                "shape": "rect",
+                "w": 4,
+                "h": 4,
+                "art": "extra/scout_progress_standard.png",
+                "x": -8.6,
+                "y": 102.5,
+                "z": 8.5,
+                "rotZ": 0,
+                "rot": null
+              },
+              {
                 "key": "ventureLink",
                 "id": "ventureLink",
                 "zh": "深資童軍先修章",
@@ -4202,27 +4178,6 @@
                 "art": "scout_prof/interest_camp_cook.png",
                 "x": 1.79,
                 "y": 110.4,
-                "z": 8.69,
-                "rotZ": 0.21263645975823042,
-                "rot": [
-                  0,
-                  0,
-                  0.21263645975823042
-                ]
-              },
-              {
-                "key": "profInterestCyclist",
-                "id": "profInterestCyclist",
-                "zh": "單車章",
-                "mount": "torso",
-                "onSash": true,
-                "facing": "front",
-                "shape": "rect",
-                "w": 5.01,
-                "h": 5.01,
-                "art": "scout_prof/interest_cyclist.png",
-                "x": -8.25,
-                "y": 102.1,
                 "z": 8.69,
                 "rotZ": 0.21263645975823042,
                 "rot": [
@@ -4328,27 +4283,6 @@
                 "art": "scout_prof/pursuit_camper.png",
                 "x": 3.07,
                 "y": 119.66,
-                "z": 8.69,
-                "rotZ": 0.21263645975823042,
-                "rot": [
-                  0,
-                  0,
-                  0.21263645975823042
-                ]
-              },
-              {
-                "key": "profPursuitMapReader",
-                "id": "profPursuitMapReader",
-                "zh": "地圖閱讀章",
-                "mount": "torso",
-                "onSash": true,
-                "facing": "front",
-                "shape": "rect",
-                "w": 5.01,
-                "h": 5.01,
-                "art": "scout_prof/pursuit_map_reader.png",
-                "x": 6.39,
-                "y": 117.53,
                 "z": 8.69,
                 "rotZ": 0.21263645975823042,
                 "rot": [
@@ -4711,6 +4645,23 @@
                 ]
               },
               {
+                "key": "progressAward-standard",
+                "id": "progressAward",
+                "zh": "進度性獎章",
+                "mount": "torso",
+                "onSash": false,
+                "facing": "front",
+                "shape": "rect",
+                "w": 4,
+                "h": 4,
+                "art": "extra/scout_progress_standard.png",
+                "x": -8.6,
+                "y": 102.5,
+                "z": 8.5,
+                "rotZ": 0,
+                "rot": null
+              },
+              {
                 "key": "ventureLink",
                 "id": "ventureLink",
                 "zh": "深資童軍先修章",
@@ -4761,27 +4712,6 @@
                 "art": "scout_prof/interest_camp_cook.png",
                 "x": 1.99,
                 "y": 110.55,
-                "z": 8.69,
-                "rotZ": 0.19473756256543262,
-                "rot": [
-                  0,
-                  0,
-                  0.19473756256543262
-                ]
-              },
-              {
-                "key": "profInterestCyclist",
-                "id": "profInterestCyclist",
-                "zh": "單車章",
-                "mount": "torso",
-                "onSash": true,
-                "facing": "front",
-                "shape": "rect",
-                "w": 5.01,
-                "h": 5.01,
-                "art": "scout_prof/interest_cyclist.png",
-                "x": -8.19,
-                "y": 102.43,
                 "z": 8.69,
                 "rotZ": 0.19473756256543262,
                 "rot": [
@@ -4887,27 +4817,6 @@
                 "art": "scout_prof/pursuit_camper.png",
                 "x": 3.44,
                 "y": 119.79,
-                "z": 8.69,
-                "rotZ": 0.19473756256543262,
-                "rot": [
-                  0,
-                  0,
-                  0.19473756256543262
-                ]
-              },
-              {
-                "key": "profPursuitMapReader",
-                "id": "profPursuitMapReader",
-                "zh": "地圖閱讀章",
-                "mount": "torso",
-                "onSash": true,
-                "facing": "front",
-                "shape": "rect",
-                "w": 5.01,
-                "h": 5.01,
-                "art": "scout_prof/pursuit_map_reader.png",
-                "x": 6.72,
-                "y": 117.6,
                 "z": 8.69,
                 "rotZ": 0.19473756256543262,
                 "rot": [
@@ -5252,6 +5161,23 @@
                 ]
               },
               {
+                "key": "progressAward-standard",
+                "id": "progressAward",
+                "zh": "進度性獎章",
+                "mount": "torso",
+                "onSash": false,
+                "facing": "front",
+                "shape": "rect",
+                "w": 4,
+                "h": 4,
+                "art": "extra/scout_progress_standard.png",
+                "x": -8.6,
+                "y": 102.5,
+                "z": 8.5,
+                "rotZ": 0,
+                "rot": null
+              },
+              {
                 "key": "ventureLink",
                 "id": "ventureLink",
                 "zh": "深資童軍先修章",
@@ -5302,27 +5228,6 @@
                 "art": "scout_prof/interest_camp_cook.png",
                 "x": 1.79,
                 "y": 110.4,
-                "z": 8.69,
-                "rotZ": 0.21263645975823042,
-                "rot": [
-                  0,
-                  0,
-                  0.21263645975823042
-                ]
-              },
-              {
-                "key": "profInterestCyclist",
-                "id": "profInterestCyclist",
-                "zh": "單車章",
-                "mount": "torso",
-                "onSash": true,
-                "facing": "front",
-                "shape": "rect",
-                "w": 5.01,
-                "h": 5.01,
-                "art": "scout_prof/interest_cyclist.png",
-                "x": -8.25,
-                "y": 102.1,
                 "z": 8.69,
                 "rotZ": 0.21263645975823042,
                 "rot": [
@@ -5428,27 +5333,6 @@
                 "art": "scout_prof/pursuit_camper.png",
                 "x": 3.07,
                 "y": 119.66,
-                "z": 8.69,
-                "rotZ": 0.21263645975823042,
-                "rot": [
-                  0,
-                  0,
-                  0.21263645975823042
-                ]
-              },
-              {
-                "key": "profPursuitMapReader",
-                "id": "profPursuitMapReader",
-                "zh": "地圖閱讀章",
-                "mount": "torso",
-                "onSash": true,
-                "facing": "front",
-                "shape": "rect",
-                "w": 5.01,
-                "h": 5.01,
-                "art": "scout_prof/pursuit_map_reader.png",
-                "x": 6.39,
-                "y": 117.53,
                 "z": 8.69,
                 "rotZ": 0.21263645975823042,
                 "rot": [

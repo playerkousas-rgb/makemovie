@@ -1,8 +1,8 @@
 {
  "source_repo": "playerkousas-rgb/SCOUT3D",
  "source_path": "public/badges",
- "source_commit": "8f255f9d94d0a28511514e50136a2463c936b3c7",
- "count": 549,
+ "source_commit": "6d7ff7938ac49158c170ffda838bf8f675e724f3",
+ "count": 553,
  "note": "SCOUT 3D 官方徽章完整鏡像；render 只讀本地，唔會上網。",
  "files": {
   "awards/anniv110Bronze.png": {
@@ -916,6 +916,22 @@
   "extra/rover_religious.png": {
    "bytes": 7525,
    "sha256": "eb874270eb7e0aad49a63ef63265e6faf98b1f287d444178c1be26fb1827ae43"
+  },
+  "extra/scout_progress_advanced.png": {
+   "bytes": 3801,
+   "sha256": "9d140ecaf6d9ddad521340813738050c8667dd6862efbc70d1520fed75f42a97"
+  },
+  "extra/scout_progress_chief.png": {
+   "bytes": 3137,
+   "sha256": "d7411dbf5687586160d99dd47013288149562cb0aab275cc4f295f3ba84cb4c9"
+  },
+  "extra/scout_progress_pathfinder.png": {
+   "bytes": 3414,
+   "sha256": "b1854c21d19f38e77228aad1f0762377b525d5bde3b1d871c42e5ea3e1783dce"
+  },
+  "extra/scout_progress_standard.png": {
+   "bytes": 3653,
+   "sha256": "a865ab4cde6ee057760d931f894994fe002a878a04ddb543b2f6ffc3dae2efdf"
   },
   "extra/service_star_cub_1.png": {
    "bytes": 2254,

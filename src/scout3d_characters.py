@@ -1442,6 +1442,11 @@ def draw_scout_figure(
             v_loc = v3(sn, cs, 0.0)
         else:
             z_cm = (tor_hd + 0.54) if is_sash_badge else (tor_hd + 0.24)
+            # v3.6：進度性獎章戴喺右胸袋中央，但章帶（13cm 闊）會斜斜蓋過同一位置。
+            # 同 SCOUT3D 一樣，胸袋章要壓喺章帶布面之上，否則會被布遮住睇唔到。
+            if s_id in ("progressAward", "progressAward-standard", "progressAward-pathfinder",
+                        "progressAward-advanced", "progressAward-chief") or s_key.startswith("progressAward"):
+                z_cm = tor_hd + 0.60
             target_cm = v3(float(p["x"]), float(p["y"]), z_cm)
             n_loc = v3(0.0, 0.0, +1.0)
             cs, sn = math.cos(rot_z_rad), math.sin(rot_z_rad)
