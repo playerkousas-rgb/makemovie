@@ -32,7 +32,7 @@
   - **🎯 主題自由**：打咩主題就寫咩故事（太空、海底、城市、魔法…），唔會夾硬拉返童軍營地；`SCOUT 3D` 只負責角色畫風。
   - **🏞️ AI 自由場景（v3.1 重點）**：AI 用 6 種基本形狀砌 `scene.objects`（位置／大小／顏色／發光／動畫／散佈），可以發明土星環、冰洞、糖果屋；冇場景名單。人手打一句描述，AI 翻譯成 objects。
   - **🎨 逐鏡 AI 重畫場景**：每鏡自由文字框，打「土星環上面有條冰跑道」→ AI 即場砌；亦可揀「AI 自動導演／我揀運鏡／我全權話事」。
-  - **👥 多角色陣容**：最多 5 位，每位可獨立支部、真人／AI、自己嘅 `S3D1_...` 制服碼。
+  - **👥 多角色陣容**：最多 5 位，每位可獨立支部、真人／AI、自己嘅 `S3D1_...` 制服碼、自己嘅進度性獎章級別（v3.7）。
   - **水印**：右下角超小「© SCOUT SYSTEM」，只喺片中中間出現 3 秒（可關）。
 
 ### 2. 本機更新與安裝（Windows CMD）
@@ -357,6 +357,26 @@ python src\check_badge_assets.py
 4. **檢查工具加強**：`python src/check_badge_assets.py` 而家連 rig data 用到的章都會驗（缺／壞即刻報）。
 
 效果見 `preview/scout_progress_award.png`（白色菱形 = 童軍標準獎章）。
+
+#### v3.7：進度章可以逐個角色揀級別
+
+v3.6 只係「全片一律標準獎章」；而家**你揀咩就戴咩**：
+
+- **HTML 工具**：新增「🎖️ 進度性獎章」選單（探索／標準／高級／總領袖／唔戴），預設＝標準獎章。
+- **每人唔同級**：角色陣容（角色 2–5）每位都有自己嘅「進度章」下拉選單，留空＝跟主角；
+  同一個鏡頭可以一個探索獎章、一個總領袖獎章。
+- **spec 寫法**：頂層 `progress_award` 係全片預設，`characters[].progress_award` 逐個覆蓋：
+  ```json
+  {"progress_award": "standard",
+   "characters": [{"section": "scout", "progress_award": "chief"},
+                  {"section": "scout", "progress_award": "pathfinder"}]}
+  ```
+  合法值：`pathfinder`／`standard`／`advanced`／`chief`／`none`（`none` = 唔戴進度章），
+  亦接受中文（探索／標準／高級／總領袖／唔戴）；唔填＝`standard`。
+- **CMD 防呆**：生成 CMD 指令時會順手驗你部機嘅 `src` 識唔識 `progress_award`，
+  太舊會印「請先 git pull origin main」，唔會靜靜雞戴返標準獎章。
+
+級別對照（真實出片截圖）：`preview/scout_progress_levels.png`。
 
 要更新章庫／重編 rig：
 

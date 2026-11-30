@@ -4,11 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="copyright" content="© SCOUT SYSTEM">
-<meta name="app-version" content="v3.4.0">
+<meta name="app-version" content="v3.7.0">
 <meta name="robots" content="noindex">
-<title>3D 主題故事影片生成器 v3.4.0 — © SCOUT SYSTEM</title>
+<title>3D 主題故事影片生成器 v3.7.0 — © SCOUT SYSTEM</title>
 <!--
-  3D 主題故事影片生成器 v3.4.0 · © SCOUT SYSTEM
+  3D 主題故事影片生成器 v3.7.0 · © SCOUT SYSTEM
   純前端 · 直呼 Gemini API（支援 Gemini Canvas 自動攔截） · 唔經任何後端
 
   v3.1 升級重點（場景真正自由：AI 用基本形狀自己砌，冇清單）：
@@ -33,6 +33,14 @@
        唔會再夾硬插入舊 preset 道具。
     6. 【構圖規則】AI prompt 加入三層景深、地平線壓低、頭頂留白、主色 ≤3 等規則，
        再加「畀一塊 ≥3×3 嘅地面 box」提示，畫面自然整齊。
+
+  v3.7 升級重點（童軍進度性獎章真係戴得上身）：
+    1. 【可以揀進度章】新增「🎖️ 進度性獎章」選單：探索／標準／高級／總領袖／唔戴，
+       預設＝標準獎章（同 v3.6 一致），揀咩就掛咩喺右胸袋上。
+    2. 【逐個角色唔同級】角色陣容每位都可以揀自己嘅進度章（留空＝跟主角）；
+       同一個鏡頭可以一個探索獎章、一個總領袖獎章，唔會全團一樣。
+    3. 引擎：spec 支援 progress_award（頂層預設＋characters[].progress_award 覆蓋），
+       級別圖片用 repo 內置 extra/scout_progress_{pathfinder,standard,advanced,chief}.png。
 
   v3.4 升級重點（三個「明明揀咗但出嚟唔同」嘅問題一次過修好）：
     1. 【30 秒就係 30 秒】舊版假設每字 0.135 秒（＝每分鐘 444 字，冇可能），
@@ -315,7 +323,7 @@ main{max-width:1400px;margin:0 auto;padding:22px;display:grid;grid-template-colu
         </div>
       </div>
     </details>
-    <span class="ver" id="ver">v3.4.0</span>
+    <span class="ver" id="ver">v3.7.0</span>
   </div>
 </header>
 
@@ -425,6 +433,17 @@ main{max-width:1400px;margin:0 auto;padding:22px;display:grid;grid-template-colu
               <option value="quadruped">四足行走（跑步、爬行）</option>
             </select>
             <div class="mini">四足會自動用 3/4 鏡頭＋步行步態；唔係動物就冇影響。</div>
+          </div>
+          <div class="field" style="margin-bottom:0">
+            <label>🎖️ 進度性獎章</label>
+            <select id="f_progress">
+              <option value="standard">標準獎章（預設）</option>
+              <option value="pathfinder">探索獎章</option>
+              <option value="advanced">高級獎章</option>
+              <option value="chief">總領袖獎章</option>
+              <option value="none">唔戴進度章</option>
+            </select>
+            <div class="mini">掛喺右胸袋，童軍／海事／航空童軍支部先有；每位角色可以喺陣容度分開揀。</div>
           </div>
         </div>
 
@@ -678,8 +697,8 @@ main{max-width:1400px;margin:0 auto;padding:22px;display:grid;grid-template-colu
 /* ══════════════════════════════════════════════════════════════════
    基本設定（對齊 IG貼文生成器 v1.4.0 Canvas 自動攔截機制）
    ══════════════════════════════════════════════════════════════════ */
-const VERSION = 'v3.4.0';
-const APP_VERSION = 'v3.4.0';
+const VERSION = 'v3.7.0';
+const APP_VERSION = 'v3.7.0';
 const apiKey  = "";   /* 【唔好改】Gemini Canvas 環境會透過 fetch 攔截自動注入 */
 let   userKey = "";
 
@@ -1175,6 +1194,7 @@ function saveDraft(){
       species: ($('f_species') || {}).value || '',
       outfit: ($('f_outfit') || {}).value || '',
       posture: ($('f_posture') || {}).value || '',
+      progress: ($('f_progress') || {}).value || 'standard',
       series: ($('f_series') || {}).value || '',
       epid: ($('f_epid') || {}).value || ''
     };
@@ -1217,6 +1237,7 @@ function loadDraft(){
     if(ui.species && $('f_species')) $('f_species').value = ui.species;
     if(ui.outfit && $('f_outfit')) $('f_outfit').value = ui.outfit;
     if(ui.posture && $('f_posture')) $('f_posture').value = ui.posture;
+    if(ui.progress && $('f_progress')) $('f_progress').value = ui.progress;
     if(ui.series && $('f_series')) $('f_series').value = ui.series;
     if(ui.epid && $('f_epid')) $('f_epid').value = ui.epid;
     return true;
@@ -2109,6 +2130,20 @@ function postureOptions(cur){
   const v = String(cur || '');
   return list.map(([val, label]) => `<option value="${val}"${val === v ? ' selected' : ''}>${label}</option>`).join('');
 }
+function progressOptions(cur){
+  const list = [['', '跟隨主角'], ['none', '唔戴'], ['pathfinder', '探索'], ['standard', '標準'], ['advanced', '高級'], ['chief', '總領袖']];
+  const v = String(cur || '');
+  return list.map(([val, label]) => `<option value="${val}"${val === v ? ' selected' : ''}>${label}</option>`).join('');
+}
+function normProgress(v){
+  const k = String(v || '').trim().toLowerCase();
+  if(['none', 'no', 'off', 'nil', '冇', '無', '唔戴', '未考獲'].indexOf(k) >= 0) return 'none';
+  if(['pathfinder', '探索', '探索獎章'].indexOf(k) >= 0) return 'pathfinder';
+  if(['standard', '標準', '標準獎章'].indexOf(k) >= 0) return 'standard';
+  if(['advanced', '高級', '高級獎章'].indexOf(k) >= 0) return 'advanced';
+  if(['chief', '總領袖', '總領袖獎章'].indexOf(k) >= 0) return 'chief';
+  return '';
+}
 function normPosture(v){
   const k = String(v || '').trim().toLowerCase();
   if(['quadruped', 'quad', 'walk', 'walking', 'four-leg', '四足', '四腳', '四脚'].indexOf(k) >= 0) return 'quadruped';
@@ -2177,6 +2212,17 @@ function castPickSkin(c, i){
   const ai = (S.aiCast && S.aiCast[i + 1]) ? S.aiCast[i + 1] : null;
   return (ai && ai.skin === 'ai_robot') ? 'ai_robot' : 'human';
 }
+function castPickProgress(c, i){
+  const manual = normProgress(c.progress_award);
+  if(manual) return manual;
+  const ai = (S.aiCast && S.aiCast[i + 1]) ? S.aiCast[i + 1] : null;
+  return ai ? normProgress(ai.progress_award) : '';
+}
+function heroProgress(){
+  const v = ($('f_progress') || {}).value;
+  /* 引擎預設就係標準獎章：呢個 select 一定要直接決定畫面上戴邊個章 */
+  return normProgress(v) || 'standard';
+}
 function heroSpecies(){
   const manual = normSpecies(($('f_species') || {}).value || '');
   if(manual) return manual === 'human' ? '' : manual;
@@ -2194,6 +2240,7 @@ function buildCharacters(sec, actor){
   const heroSp = heroSpecies();
   const heroFo = heroOutfit();
   const list = [{ section: sec, actor_skin: actor, name: '主角' }];
+  list[0].progress_award = heroProgress();
   if(heroSp) list[0].species = heroSp;
   if(heroFo) list[0].outfit = heroFo;
   if(heroPosture()) list[0].posture = heroPosture();
@@ -2206,6 +2253,8 @@ function buildCharacters(sec, actor){
     const sp = castPickSpecies(c, i);
     const fo = castPickOutfit(c, i);
     const po = castPickPosture(c, i);
+    const pr = castPickProgress(c, i);
+    entry.progress_award = pr || heroProgress();
     if(sp && sp !== 'human') entry.species = sp;
     if(fo) entry.outfit = fo;
     if(po) entry.posture = po;
@@ -2239,6 +2288,7 @@ function buildEpisodeSpec(){
         ? { outfit: heroOutfit() || { style: 'hoodie', top: '#5B8DEF', bottom: '#31456B' } }
         : (heroOutfit() ? { outfit: heroOutfit() } : {})),
     ...(heroPosture() ? { posture: heroPosture() } : {}),
+    progress_award: heroProgress(),
     voice_engine: ($('f_tts_engine') && $('f_tts_engine').value) || 'edge',
     ...(($('f_tts_model') && $('f_tts_model').value.trim()) ? { voice_model: $('f_tts_model').value.trim() } : {}),
     ...(($('f_tts_cmd') && $('f_tts_cmd').value.trim()) ? { tts_command: $('f_tts_cmd').value.trim() } : {}),
@@ -2302,7 +2352,9 @@ async function buildMethodACommand(){
   /* 版本防呆（v3.4）：本機 src 太舊嘅話，「便服」會被舊引擎當成童軍制服。
      所以出片前先自動驗一次，唔啱就大大聲叫你去 git pull，唔會靜靜雞出錯片。 */
   const versionCheck = `python -c "import sys;sys.path.insert(0,'src');import scout3d_characters as c;print('[OK] 引擎支援便服 casual' if 'casual' in getattr(c,'SECTION_STYLES',{}) else '[X] 你部機嘅 src 係舊版：請先 git pull origin main，否則便服會變成童軍制服')"`;
-  return `${cdPart}${versionCheck} && python src/scout3d_runner.py --b64 ${b64}`;
+  /* 版本防呆（v3.7）：舊 src 唔識 progress_award，會靜靜雞戴返標準獎章。 */
+  const awardCheck = `python -c "import sys;sys.path.insert(0,'src');import scout3d_runner as r;print('[OK] 引擎支援進度性獎章' if callable(getattr(r,'_norm_progress_award',None)) else '[X] 你部機嘅 src 係舊版：請先 git pull origin main，否則揀咗嘅進度章唔會出現')"`;
+  return `${cdPart}${versionCheck} && ${awardCheck} && python src/scout3d_runner.py --b64 ${b64}`;
 }
 
 /* ══════════════════════════════════════════════════════════════════
@@ -2436,6 +2488,7 @@ function renderCastEditor(){
           <div class="cfield"><span>物種</span><select class="js-cspecies">${speciesOptions(c.species)}</select></div>
           <div class="cfield"><span>服裝</span><select class="js-coutfit">${outfitOptions(c.outfit)}</select></div>
           <div class="cfield"><span>姿勢</span><select class="js-cposture">${postureOptions(c.posture)}</select></div>
+          <div class="cfield"><span>進度章</span><select class="js-cprogress">${progressOptions(c.progress_award)}</select></div>
           <div class="cfield full"><span>制服碼（選填 · S3D1_...）</span><input class="js-ccode" placeholder="貼呢位角色自己嘅 SCOUT 3D 穿搭碼，留空＝用支部快速制服" value="${esc(c.code || '')}"></div>
         </div>
       </div>`).join('');
@@ -2467,6 +2520,10 @@ function renderCastEditor(){
     });
     row.querySelector('.js-cposture').addEventListener('change', async e => {
       S.cast[i].posture = e.target.value;
+      await refreshAllOutputs();
+    });
+    row.querySelector('.js-cprogress').addEventListener('change', async e => {
+      S.cast[i].progress_award = e.target.value;
       await refreshAllOutputs();
     });
     row.querySelector('.js-ccode').addEventListener('input', async e => {
@@ -2854,7 +2911,7 @@ function bindEvents(){
     refreshAllOutputs();
   });
 
-  ['f_species', 'f_outfit', 'f_posture'].forEach(id => {
+  ['f_species', 'f_outfit', 'f_posture', 'f_progress'].forEach(id => {
     const el = $(id);
     if(!el) return;
     el.addEventListener('change', async () => {
@@ -3065,6 +3122,18 @@ async function runSelfTest(){
   checks.push(['片長硬鎖生效', fitShotsToPlan([{narration:'第一句，第二句，第三句，第四句，第五句，第六句，第七句，第八句'}], DUR_MAP['30']).shots[0].narration.length < 40]);
   checks.push(['場景最少 6 件＋必要天空色', /至少 6 件/.test(pureStoryPrompt) && /scene\.sky/.test(pureStoryPrompt)]);
   checks.push(['CMD 版本防呆', sampleCmd.includes('git pull origin main')]);
+  /* v3.7：進度性獎章（探索／標準／高級／總領袖）要真係入到 spec */
+  const progBackup = ($('f_progress') || {}).value;
+  if($('f_progress')) $('f_progress').value = 'chief';
+  const progProbe = buildEpisodeSpec();
+  /* 單主角時 spec 冇 characters：即刻用返「chief」狀態砌一次陣容先還原選單 */
+  const progList = (progProbe.characters && progProbe.characters.length)
+    ? progProbe.characters
+    : buildCharacters(resolvedSection(), resolvedActor());
+  if($('f_progress')) $('f_progress').value = progBackup || 'standard';
+  checks.push(['進度性獎章逐級入 spec', progProbe.progress_award === 'chief'
+    && progList.length > 0 && progList.every(c => c.progress_award === 'chief')
+    && normProgress('總領袖') === 'chief' && normProgress('唔戴') === 'none']);
   const ok = checks.every(c => c[1]);
   if(typeof window !== 'undefined') window.__LASTCHECKS = checks;
   $('selfTest').textContent = `© SCOUT SYSTEM · 3D 主題故事影片生成器 ${APP_VERSION} · 自檢 ${ok ? '通過 ✓' : '異常'}（${checks.map(c=>c[0]).join(' · ')}）`;

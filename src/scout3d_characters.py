@@ -30,6 +30,13 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 SCOUT3D_ASSET_DIR = REPO_ROOT / "assets" / "scout3d"
 RIG_JSON_PATH = SCOUT3D_ASSET_DIR / "scout3d_rig_data.json"
 BADGE_DIR = SCOUT3D_ASSET_DIR / "badges"
+# 童軍進度性獎章（右胸袋中央）—— 4 個級別
+_PROGRESS_AWARD_ART = {
+    "pathfinder": "extra/scout_progress_pathfinder.png",
+    "standard": "extra/scout_progress_standard.png",
+    "advanced": "extra/scout_progress_advanced.png",
+    "chief": "extra/scout_progress_chief.png",
+}
 
 # 155 cm Scout -> 2.418 world units (matches existing camera framing across all shots)
 CM_SCALE: float = 0.0156
@@ -635,6 +642,7 @@ def draw_scout_figure(
     s3d_custom: Optional[Dict[str, Any]] = None,
     actor_skin: str = "human",       # "human" | "ai_robot"
     outfit: Optional[Dict[str, Any]] = None,   # 便服設定（section="casual" 時使用）
+    progress_award: Optional[str] = None,
 ) -> None:
     """Draw an authentic 3D Hong Kong Scout character using exact SCOUT3D rules & RGBA badges."""
     if preset is not None:
@@ -1374,6 +1382,14 @@ def draw_scout_figure(
         s_key = str(p.get("key") or p.get("id") or "badge")
         s_id = str(p.get("id") or s_key)
         rel_file = str(p.get("art") or "")
+        # v3.7：進度性獎章可以逐個角色揀級別（探索／標準／高級／總領袖／唔戴）
+        if s_id == "progressAward" and progress_award:
+            if progress_award == "none":
+                continue
+            if progress_award in _PROGRESS_AWARD_ART:
+                rel_file = _PROGRESS_AWARD_ART[progress_award]
+                p = dict(p)
+                p["art"] = rel_file
         dyn_meta = p.get("dyn") if isinstance(p.get("dyn"), dict) else None
         if not rel_file and not dyn_meta:
             continue
