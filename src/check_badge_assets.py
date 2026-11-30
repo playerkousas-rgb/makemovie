@@ -92,6 +92,14 @@ def main(argv: list[str] | None = None) -> int:
 
     problems = _check_local(deep=True)
 
+    # rig data（各支部預設佩戴）用到嘅章：一定要存在
+    rig_arts = B.rig_badge_arts()
+    rig_missing, rig_broken = B.check_arts(rig_arts)
+    problems.extend(f"rig 預設佩戴但缺檔：{rel}" for rel in rig_missing)
+    problems.extend(f"rig 預設佩戴但檔案損壞：{rel}" for rel in rig_broken)
+    if not args.quiet:
+        print(f"[check-badge-assets] rig data 用到 {len(rig_arts)} 個章 → 缺 {len(rig_missing)}、壞 {len(rig_broken)}")
+
     spec = None
     if args.spec:
         try:

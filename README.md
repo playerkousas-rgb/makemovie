@@ -302,7 +302,7 @@ findstr /C:"casual" src\scout3d_characters.py
 PIL.UnidentifiedImageError: cannot identify image file '...\badges\awards\lanyard_model_scout.png'
 ```
 
-v3.5 起，SCOUT 3D 官方**全部 549 個徽章**（`public/badges/`，3.8 MB）已經直接 commit 入
+v3.5 起，SCOUT 3D 官方**全部 553 個徽章**（`public/badges/`，3.9 MB）已經直接 commit 入
 `assets/scout3d/badges/`，並且：
 
 | 改動 | 效果 |
@@ -333,5 +333,35 @@ python src\check_badge_assets.py
 
 ```bat
 python scripts\sync_scout3d_badges.py
+python src\check_badge_assets.py
+```
+
+### 6g. 童軍進度性獎章（v3.6）
+
+之前童軍（scout／sea／air）制服缺咗**進度性獎章**（戴喺穿著者右胸袋中央）：
+
+| 獎章 | 檔案 |
+| --- | --- |
+| 童軍探索獎章 | `extra/scout_progress_pathfinder.png` |
+| 童軍標準獎章（預設） | `extra/scout_progress_standard.png` |
+| 童軍高級獎章 | `extra/scout_progress_advanced.png` |
+| 總領袖獎章 | `extra/scout_progress_chief.png` |
+
+改動：
+
+1. **章圖齊料**：4 個 PNG 由 SCOUT3D `public/badges/` 同步（章庫 549 → **553**，manifest commit 更新到 `6d7ff793`）。
+2. **rig data 重編**：`scripts/compile_scout3d_rig.mjs` 之前完全冇開過 `progressAward`，所以就算有圖都唔會畫；而家 `scout`／`sea_scout`／`air_scout` 嘅 state 都加咗 `progressAward: 'standard'`（想換級別就改呢個值：`pathfinder`／`standard`／`advanced`／`chief`）。
+3. **章帶唔會蓋住胸袋章**：專章帶闊 13 cm，斜過右胸會遮住袋中央，所以：
+   - 編譯時檢查「章帶專章 vs 胸袋章」重疊，超過 35% 就唔擺上章帶（嗰幾個章留返喺袖）；
+   - 繪圖時進度性獎章壓喺章帶布面之上（`z = tor_hd + 0.60`），確保一定睇得到。
+4. **檢查工具加強**：`python src/check_badge_assets.py` 而家連 rig data 用到的章都會驗（缺／壞即刻報）。
+
+效果見 `preview/scout_progress_award.png`（白色菱形 = 童軍標準獎章）。
+
+要更新章庫／重編 rig：
+
+```bat
+python scripts\sync_scout3d_badges.py
+node scripts\compile_scout3d_rig.mjs D:\SCOUT3D assets\scout3d
 python src\check_badge_assets.py
 ```

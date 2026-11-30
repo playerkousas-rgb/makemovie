@@ -164,6 +164,8 @@ const SECTION_PROFILES = {
       ventureLink: true,
       emblemBauhinia: true,
       earthTribe: true,
+      // v3.6：童軍進度性獎章（右胸袋中央）—— 探索／標準／高級／總領袖，預設戴「標準」
+      progressAward: 'standard',
       ...Object.fromEntries(resolvedProf12.map((id) => [id, true])),
     },
     stateNoSash: {
@@ -177,6 +179,7 @@ const SECTION_PROFILES = {
       serviceStar: 'two',
       ventureLink: true,
       earthTribe: true,
+      progressAward: 'standard',
       ...Object.fromEntries(resolvedProf12.slice(0, 5).map((id) => [id, true])),
     },
   },
@@ -207,6 +210,7 @@ const SECTION_PROFILES = {
       patrol: true,
       meritorious: true,
       ventureLink: true,
+      progressAward: 'standard',
       ...Object.fromEntries(resolvedProf12.map((id) => [id, true])),
     },
   },
@@ -237,6 +241,7 @@ const SECTION_PROFILES = {
       patrol: true,
       meritorious: true,
       ventureLink: true,
+      progressAward: 'standard',
       ...Object.fromEntries(resolvedProf12.map((id) => [id, true])),
     },
   },
@@ -350,7 +355,22 @@ function resolveBadgeFile(rules, p) {
 function compilePlacements(rules, L, outfit, state) {
   const all = placeFor(rules, outfit);
   const sashOn = sashActive(rules, outfit, state);
-  const shown = visible(all, state, { invested: true, sash: sashOn, level: 'group' });
+  const shownRaw = visible(all, state, { invested: true, sash: sashOn, level: 'group' });
+  // v3.6：章帶上嘅專章唔可以蓋住胸袋章（例：童軍右胸袋嘅進度性獎章）。
+  // 重疊超過 35% 就唔擺上章帶，留返喺袖（arrangeSlot 會另外排）。
+  const torsoFree = shownRaw.filter((p) => p.mount === 'torso' && !p.onSash);
+  const rectOf = (p) => ({ x0: p.x - p.w / 2, x1: p.x + p.w / 2, y0: p.y - p.h / 2, y1: p.y + p.h / 2 });
+  const overlaps = (a, b) => {
+    const w = Math.min(a.x1, b.x1) - Math.max(a.x0, b.x0);
+    const h = Math.min(a.y1, b.y1) - Math.max(a.y0, b.y0);
+    if (w <= 0 || h <= 0) return 0;
+    return (w * h) / Math.max(1e-6, (a.x1 - a.x0) * (a.y1 - a.y0));
+  };
+  const shown = shownRaw.filter((p) => {
+    if (!p.onSash || p.mount !== 'torso') return true;
+    const me = rectOf(p);
+    return !torsoFree.some((o) => overlaps(me, rectOf(o)) > 0.35);
+  });
   const seamY = L.top - L.shoulderY;
   const sleeveW = L.B.sleeve.w;
 
