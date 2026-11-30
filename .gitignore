@@ -6,3 +6,4 @@ output/
 Unselected files/
 
 .venv/
+episodes/spec_*.json

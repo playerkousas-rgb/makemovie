@@ -432,3 +432,41 @@ python scripts\sync_scout3d_badges.py
 node scripts\compile_scout3d_rig.mjs D:\SCOUT3D assets\scout3d
 python src\check_badge_assets.py
 ```
+
+### 6j. 指令唔會再「輸入資料太長」（v3.10）
+
+Windows **CMD 一句最多 8,191 字元**（連 `python … --b64 ` 前綴一齊計）。v3.9 叫每位角色貼一條碼，
+5 位角色＝7,450 字元，加多兩句長旁白就爆；連 1 主角＋1 配角都可能爆（如果條碼偏大／瀏覽器冇壓縮 API）。
+
+v3.10 四招：
+
+1. **制服以「解碼後物件」入 spec**，唔再塞 `S3D1_` base64 字串：
+
+   | 情況 | v3.9（塞 base64 字串） | v3.10（解碼物件） |
+   |---|---|---|
+   | 5 位角色各一條碼 | 7,450 字元 ⚠️ | **2,146 字元**（連前綴 2,636）✅ |
+
+   spec 寫法（runner 舊嘅 `uniform_code` 字串照樣接受）：
+   ```json
+   "characters": [{ "section": "scout", "uniform": { "v": 1, "badges": [ … ] } }]
+   ```
+2. **長度計**：CMD 預覽下面即時顯示「✅ 指令 2,106 / 8,191 字元」；> 7,100 轉黃、> 8,000 轉紅。
+3. **檔案模式**（紅色時自動啟用，唔限長度）：HTML 一鍵下載 `spec_<id>.json`（放入 `episodes\`），指令變成
+   ```bat
+   python src\scout3d_runner.py --spec specs\spec_scout_story_ep01.json
+   ```
+4. **冇壓縮 API 都照用得**：Safari／舊 Edge 冇 `CompressionStream` 時，以前會扮 `z_` 前綴但其實冇壓縮
+   （大 33% 又解唔到）。而家老實出 `u_`，runner 兩種都食；真係太長就轉檔案模式。
+
+順手加咗嘅 CMD 逃生門（唔受 8,191 限制，長指令放檔案）：
+
+```bat
+python src\scout3d_runner.py --b64 @run_cmd.txt      :: 檔案入面成條 CMD 都得（會自動搵 --b64 後面嗰段）
+python src\scout3d_runner.py --b64file run_cmd.txt   :: 同上，另一種寫法
+python src\scout3d_runner.py --spec spec_x.json      :: JSON 檔；檔入面放 z_／u_ payload 都食
+```
+
+驗證：HTML 自檢 **27/27**（`5 位角色指令貼得入 CMD`、`制服以物件傳`、`檔案模式指令`、
+`冇壓縮 API 唔會扮 z_`、`長度計會轉檔案模式`）。真實出片：由 HTML 產生嘅 5 角色 payload
+（2,146 字元）直接 `--b64 @cmd.txt` 出 144 幀 720×1280，5 位角色各自著自己嗰套制服 ——
+`preview/v310_five_uniforms_cmd_len.png`。
