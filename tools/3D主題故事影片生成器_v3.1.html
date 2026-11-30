@@ -4,11 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="copyright" content="© SCOUT SYSTEM">
-<meta name="app-version" content="v3.8.0">
+<meta name="app-version" content="v3.9.0">
 <meta name="robots" content="noindex">
-<title>3D 主題故事影片生成器 v3.8.0 — © SCOUT SYSTEM</title>
+<title>3D 主題故事影片生成器 v3.9.0 — © SCOUT SYSTEM</title>
 <!--
-  3D 主題故事影片生成器 v3.8.0 · © SCOUT SYSTEM
+  3D 主題故事影片生成器 v3.9.0 · © SCOUT SYSTEM
   純前端 · 直呼 Gemini API（支援 Gemini Canvas 自動攔截） · 唔經任何後端
 
   v3.1 升級重點（場景真正自由：AI 用基本形狀自己砌，冇清單）：
@@ -33,6 +33,15 @@
        唔會再夾硬插入舊 preset 道具。
     6. 【構圖規則】AI prompt 加入三層景深、地平線壓低、頭頂留白、主色 ≤3 等規則，
        再加「畀一塊 ≥3×3 嘅地面 box」提示，畫面自然整齊。
+
+  v3.9 升級重點（幾位角色 ＝ 幾套 SCOUT 3D 制服，本機唔使估）：
+    1. 【陣容第一行係主角】角色陣容而家由「⭐ 主角」開始，每位角色都有一條自己嘅
+       S3D1_ 制服碼；上面會寫「👥 5 位角色 · 🎽 5 套 SCOUT 3D 制服」，
+       邊個未貼碼一眼睇到。
+    2. 【貼碼即刻對】每行貼碼即刻 decode：出「✅ 海童軍 · 12 粒章 · 總領袖獎章」晶片，
+       該行支部自動跟碼；解碼失敗即紅字，CMD 掣會鎖住（唔會出咗片先發現）。
+    3. 【spec 每位都帶碼】連主角都寫 characters[0].uniform_code，本機（runner）見到碼
+       就以碼為準：支部、性別、帽、每粒章、進度章級別全部跟碼，唔會用行嘅支部蓋過。
 
   v3.8 升級重點（SCOUT 3D 角色參考 → 本機出片，一條龍唔會斷）：
     1. 【跟穿搭碼】「🎖️ 進度性獎章」預設改為「跟 SCOUT 3D 穿搭碼」：
@@ -172,6 +181,13 @@ main{max-width:1400px;margin:0 auto;padding:22px;display:grid;grid-template-colu
 .castrow .cfield.full{grid-column:1/-1}
 .castrow select,.castrow input{width:100%;padding:8px 10px;border:1.5px solid var(--line);border-radius:9px;background:#fff;font-family:inherit;font-size:12.5px;color:var(--ink)}
 .castrow input{font-family:var(--mono);font-size:11.5px}
+.refrow{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.refchip{display:inline-flex;align-items:center;gap:6px;padding:5px 10px;border-radius:var(--r-pill);
+         font-size:11.5px;font-weight:800;border:1.5px solid var(--line);background:#F7FAF6;color:var(--muted)}
+.refchip.ok{border-color:#BEE3C8;background:#EFFAF1;color:#1F7A3F}
+.refchip.warn{border-color:#F3C9C0;background:#FDF2F0;color:#B3261E}
+.refchip.empty{border-style:dashed}
+.castrow.hero{background:#FBFCF7;border-color:#D6E3D2}
 .castrow select:focus,.castrow input:focus{outline:none;border-color:var(--brand);box-shadow:var(--ring)}
 .pagecard .ph select.js-cam{max-width:168px;font-size:12px;padding:7px 8px}
 @media(max-width:620px){.castrow .cgrid{grid-template-columns:1fr}}
@@ -332,7 +348,7 @@ main{max-width:1400px;margin:0 auto;padding:22px;display:grid;grid-template-colu
         </div>
       </div>
     </details>
-    <span class="ver" id="ver">v3.8.0</span>
+    <span class="ver" id="ver">v3.9.0</span>
   </div>
 </header>
 
@@ -481,11 +497,13 @@ main{max-width:1400px;margin:0 auto;padding:22px;display:grid;grid-template-colu
         <!-- 1F. 多角色陣容（每人獨立支部／制服碼） -->
         <div class="field">
           <label style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">
-            <span>👥 角色陣容（主角以外可以再加同伴，每人獨立制服）</span>
+            <span>👥 角色陣容（幾位角色＝幾套 SCOUT 3D 制服，每人一條碼）</span>
             <button type="button" class="btn xs" id="btnAddCast">＋ 加一位角色</button>
           </label>
+          <div id="castRefSummary" class="mini" style="margin:0 0 8px"></div>
           <div id="castList"></div>
-          <div class="mini">適合「成團有唔同支部」：每位角色可以揀自己支部、真人／AI 機械人，仲可以貼自己嘅 <b>S3D1_...</b> 制服碼。留「AI 按故事決定」就由 AI 分配。最多 5 位（大部份鏡頭全部出場；主角半身近鏡只會出主角）。</div>
+          <div id="castRefStatus" hidden></div>
+          <div class="mini">每位角色都有自己嘅 <b>S3D1_...</b> 制服碼（喺 SCOUT 3D 逐位角色各出一次碼，貼落對應嗰行）。貼咗就以條碼為準：支部、性別、帽、每一粒章、進度章級別全部跟碼，本機唔會自己估。留空＝用該行支部嘅快速制服卡。最多 5 位。</div>
         </div>
       </div>
     </div>
@@ -707,8 +725,8 @@ main{max-width:1400px;margin:0 auto;padding:22px;display:grid;grid-template-colu
 /* ══════════════════════════════════════════════════════════════════
    基本設定（對齊 IG貼文生成器 v1.4.0 Canvas 自動攔截機制）
    ══════════════════════════════════════════════════════════════════ */
-const VERSION = 'v3.8.0';
-const APP_VERSION = 'v3.8.0';
+const VERSION = 'v3.9.0';
+const APP_VERSION = 'v3.9.0';
 const apiKey  = "";   /* 【唔好改】Gemini Canvas 環境會透過 fetch 攔截自動注入 */
 let   userKey = "";
 
@@ -1024,6 +1042,8 @@ const S = {
   tab: 'ai',
   durPlan: '30',
   heroStyle: 'bobo',
+  s3dRaw: '',
+  s3dErr: '',
   aspect: '9:16',
   charPreset: 'casual',
   storySection: 'auto',      /* auto | grasshopper | cub | scout | sea_scout | air_scout | venture | leader */
@@ -1205,6 +1225,7 @@ function saveDraft(){
       outfit: ($('f_outfit') || {}).value || '',
       posture: ($('f_posture') || {}).value || '',
       progress: ($('f_progress') || {}).value || 'auto',
+      s3d: ($('f_s3d') || {}).value || '',
       series: ($('f_series') || {}).value || '',
       epid: ($('f_epid') || {}).value || ''
     };
@@ -1233,7 +1254,7 @@ function loadDraft(){
     if(d.aiSection !== undefined) S.aiSection = d.aiSection;
     if(d.aiActor !== undefined) S.aiActor = d.aiActor;
     if(Array.isArray(d.aiCast)) S.aiCast = d.aiCast;
-    if(Array.isArray(d.cast)) S.cast = d.cast;
+    if(Array.isArray(d.cast)) S.cast = d.cast.map(c => ({ ...c, ref: null, refErr: '' }));
     if(d.director) S.director = d.director;
     if(d.camera) S.camera = d.camera;
     if(d.fixedScene) S.fixedScene = d.fixedScene;
@@ -1247,6 +1268,7 @@ function loadDraft(){
     if(ui.species && $('f_species')) $('f_species').value = ui.species;
     if(ui.outfit && $('f_outfit')) $('f_outfit').value = ui.outfit;
     if(ui.posture && $('f_posture')) $('f_posture').value = ui.posture;
+    if(ui.s3d && $('f_s3d')) $('f_s3d').value = ui.s3d;
     if(ui.progress && $('f_progress')) $('f_progress').value = ui.progress;
     if(ui.series && $('f_series')) $('f_series').value = ui.series;
     if(ui.epid && $('f_epid')) $('f_epid').value = ui.epid;
@@ -1567,9 +1589,12 @@ function castPromptBlock(heroSec, actor){
     const skinTxt = (c.skin === 'ai_robot')
       ? 'AI 機械人'
       : (c.skin === 'human' ? '真人角色' : '由你決定真人／AI 機械人');
-    return `· 角色 ${i + 2}：${secTxt}，${skinTxt}${c.code ? '，已有指定 SCOUT 3D 制服碼（旁白唔准講錯佢戴嘅徽章）' : ''}`;
+    const codeTxt = c.ref
+      ? `，已有指定 SCOUT 3D 制服碼：${refSummaryText(c.ref)}（旁白唔准講錯佢戴嘅徽章）`
+      : (c.code ? '，有指定 SCOUT 3D 制服碼（旁白唔准講錯佢戴嘅徽章）' : '');
+    return `· 角色 ${i + 2}：${secTxt}，${skinTxt}${codeTxt}`;
   });
-  return `【角色陣容（全片固定 ${extras.length + 1} 位角色，3D 畫面每一鏡都會全部出場）】\n· 主角：${sectionZh(heroSec)}，${actor === 'ai_robot' ? 'AI 機械人' : '真人角色'}\n${lines.join('\n')}\n★ 旁白只可以寫呢 ${extras.length + 1} 位角色之間嘅互動，唔好再作其他人。\n★ 輸出時必須回傳 "characters" 陣列（長度 ${extras.length + 1}，第一位係主角）；「由你決定」嘅角色請填真實支部 key（grasshopper／cub／scout／sea_scout／air_scout／venture／leader）同 actor_skin（human／ai_robot）。\n★ 每位角色都要有 species（human 或 cat／sheep／dog／rabbit／bear／fox／panda）同 outfit（style＋顏色）：動物故事全部填動物，服裝按故事設計。`;
+  return `【角色陣容（全片固定 ${extras.length + 1} 位角色，3D 畫面每一鏡都會全部出場）】\n· 主角：${sectionZh(heroSec)}，${actor === 'ai_robot' ? 'AI 機械人' : '真人角色'}\n${lines.join('\n')}\n★ 旁白只可以寫呢 ${extras.length + 1} 位角色之間嘅互動，唔好再作其他人。\n★ 每位角色都有自己一套制服（由 SCOUT 3D 角色參考決定），故事唔可以臨時換佢哋嘅制服／支部。\n★ 輸出時必須回傳 "characters" 陣列（長度一定要係 ${extras.length + 1}，次序唔可以改，第一位係主角）；「由你決定」嘅角色請填真實支部 key（grasshopper／cub／scout／sea_scout／air_scout／venture／leader）同 actor_skin（human／ai_robot）。\n★ 每位角色都要有 species（human 或 cat／sheep／dog／rabbit／bear／fox／panda）同 outfit（style＋顏色）：動物故事全部填動物，服裝按故事設計。`;
 }
 
 /* ══════════════════════════════════════════════════════════════════
@@ -2253,12 +2278,17 @@ function buildCharacters(sec, actor){
   const heroFo = heroOutfit();
   const list = [{ section: sec, actor_skin: actor, name: '主角' }];
   list[0].progress_award = heroProgress();
+  /* v3.9：每位角色（連主角）都喺 spec 帶住自己條 S3D1_ 碼，本機唔需要推 */
+  const heroCodeRaw = String(S.s3dRaw || '').trim();
+  if(heroCodeRaw) list[0].uniform_code = heroCodeRaw;
   if(heroSp) list[0].species = heroSp;
   if(heroFo) list[0].outfit = heroFo;
   if(heroPosture()) list[0].posture = heroPosture();
   (S.cast || []).forEach((c, i) => {
+    const refSec = c.ref ? sectionFromRef(c.ref, '') : '';
     const entry = {
-      section: castPickSection(c, i),
+      /* v3.9：貼咗碼就用碼嘅支部（唔會出現「行寫童軍、碼係海童軍」） */
+      section: refSec || castPickSection(c, i),
       actor_skin: castPickSkin(c, i),
       name: '角色' + (i + 2)
     };
@@ -2485,13 +2515,166 @@ function skinOptions(sel){
     <option value="ai_robot" ${sel === 'ai_robot' ? 'selected' : ''}>🤖 AI 機械人</option>`;
 }
 
+/* ══════════════════════════════════════════════════════════════════
+   v3.9：每位角色一套 SCOUT 3D 制服（角色參考＝唯一真相，本機唔會估）
+   ══════════════════════════════════════════════════════════════════ */
+function sectionFromRef(d, fallback){
+  if(!d || typeof d !== 'object') return fallback || '';
+  const sec = String(d.rigSection || d.section || '').toLowerCase().trim();
+  const v = String(d.variant || '').toLowerCase().trim();
+  if(sec === 'scout' && v === 'sea') return 'sea_scout';
+  if(sec === 'scout' && v === 'air') return 'air_scout';
+  if(sec === 'rover') return 'venture';
+  if(sec === 'casual') return 'casual';
+  return SECTION_MAP[sec] ? sec : (fallback || '');
+}
+function refBadgeCount(d){
+  if(!d) return 0;
+  if(Array.isArray(d.badges) && d.badges.length) return d.badges.length;
+  if(Array.isArray(d.badgeNamesZh) && d.badgeNamesZh.length) return d.badgeNamesZh.length;
+  return 0;
+}
+function refAwardLevel(d){
+  if(!d) return '';
+  const hit = (Array.isArray(d.badges) ? d.badges : []).find(b => String((b && (b.id || b.key)) || '') === 'progressAward');
+  const text = String((hit && (hit.zh || hit.name)) || '') + ' ' + String((hit && hit.art) || '') + ' '
+             + (Array.isArray(d.badgeNamesZh) ? d.badgeNamesZh.join(' ') : '');
+  if(/chief|總領袖|总领袖/i.test(text)) return 'chief';
+  if(/advanced|高級|高级/i.test(text)) return 'advanced';
+  if(/standard|標準|标准/i.test(text)) return 'standard';
+  if(/pathfinder|探索/i.test(text)) return 'pathfinder';
+  return '';
+}
+const AWARD_ZH = { pathfinder:'探索獎章', standard:'標準獎章', advanced:'高級獎章', chief:'總領袖獎章', none:'唔戴進度章' };
+/** 角色參考（穿搭碼）嘅一句人話摘要 */
+function refSummaryText(d){
+  if(!d) return '';
+  const sec = sectionFromRef(d, '');
+  const n = refBadgeCount(d);
+  const award = refAwardLevel(d);
+  return [sec ? sectionZh(sec) : '未知支部', n ? n + ' 粒章' : '', award ? AWARD_ZH[award] : '']
+    .filter(Boolean).join(' · ');
+}
+function castRefChip(d, err, emptyText){
+  if(err) return `<span class="refchip warn">⚠️ 解碼失敗：${esc(String(err).slice(0, 40))}</span>`;
+  if(!d) return `<span class="refchip empty">🪪 ${esc(emptyText || '未貼碼（用快速制服卡）')}</span>`;
+  return `<span class="refchip ok">✅ ${esc(refSummaryText(d))}</span>`;
+}
+/** 主角（f_s3d）而家嘅狀態 */
+function heroRefState(){
+  const raw = String(($('f_s3d') || {}).value || '').trim();
+  return { raw, decoded: raw ? S.s3dDecoded : null, err: (raw && !S.s3dDecoded) ? (S.s3dErr || '格式唔啱') : '' };
+}
+/** 逐位角色嘅制服碼問題（有就唔准出片：本機唔會估） */
+function castReferenceProblems(){
+  const out = [];
+  const hero = heroRefState();
+  if(hero.raw && !hero.decoded) out.push(`主角：制服碼解碼失敗（${hero.err}）`);
+  (S.cast || []).forEach((c, i) => {
+    const raw = String((c && c.code) || '').trim();
+    if(!raw) return;
+    if(!c.ref) out.push(`角色 ${i + 2}：制服碼解碼失敗${c.refErr ? '（' + c.refErr + '）' : ''}`);
+  });
+  return out;
+}
+/** 幾位角色、幾套制服、邊個未貼 */
+function castRefSummary(){
+  const hero = heroRefState();
+  const cast = S.cast || [];
+  const total = cast.length + 1;
+  const withCode = (hero.decoded ? 1 : 0) + cast.filter(c => c && c.ref).length;
+  const quick = total - withCode;
+  return `👥 ${total} 位角色 · 🎽 ${withCode} 套 SCOUT 3D 制服` +
+    (quick ? ` · ${quick} 位用快速制服卡` : '（全部跟穿搭碼）');
+}
+/** 更新晶片、狀態列、總結、同 CMD 掣 */
+function renderCastRefStatus(){
+  const sum = $('castRefSummary');
+  if(sum) sum.textContent = castRefSummary();
+
+  const heroChip = document.querySelector('.js-heroref');
+  if(heroChip){
+    const hero = heroRefState();
+    heroChip.innerHTML = castRefChip(hero.decoded, hero.err, '未貼主角碼（用快速制服卡）');
+  }
+
+  (S.cast || []).forEach((c, i) => {
+    const chip = document.querySelector(`.js-refchip[data-ref="${i}"]`);
+    if(chip) chip.innerHTML = castRefChip(c && c.ref, c && c.refErr, '未貼碼（用快速制服卡）');
+  });
+
+  const box = $('castRefStatus');
+  const problems = castReferenceProblems();
+  if(box){
+    if(problems.length){
+      box.hidden = false;
+      box.className = 'status err';
+      box.style.marginTop = '8px';
+      box.style.marginBottom = '0';
+      box.innerHTML = '<span>⛔ 制服碼有問題，唔會出片（本機唔會自己估）：<br>' +
+        problems.map(x => '· ' + esc(x)).join('<br>') + '</span>';
+    }else{
+      box.hidden = true;
+      box.textContent = '';
+    }
+  }
+  const btn = $('btnCopyCmd');
+  if(btn){
+    btn.disabled = problems.length > 0;
+    btn.textContent = problems.length
+      ? '⛔ 先修好上面嘅制服碼，先複製得出 CMD'
+      : '📋 一鍵複製 CMD 出片指令（連廣東話配音＋右下角水印）';
+  }
+  return problems;
+}
+/** 解一位角色自己嘅碼（貼上即刻 decode，唔會等到出片先知） */
+async function refreshCastRef(i){
+  const c = (S.cast || [])[i];
+  if(!c) return;
+  const raw = String(c.code || '').trim();
+  c.ref = null;
+  c.refErr = '';
+  if(raw){
+    try{
+      const d = await decodeS3dCode(raw);
+      if(!d) throw new Error('唔係 S3D1_ 格式');
+      c.ref = d;
+      const sec = sectionFromRef(d, '');
+      if(sec){ c.section = sec; }
+    }catch(err){
+      c.refErr = (err && err.message) ? err.message : '解碼失敗';
+    }
+  }
+  const row = document.querySelector(`.castrow[data-idx="${i}"]`);
+  if(row){
+    const secSel = row.querySelector('.js-csec');
+    if(secSel && c.section) secSel.value = c.section;
+    const chip = row.querySelector('.js-refchip');
+    if(chip) chip.innerHTML = castRefChip(c.ref, c.refErr, '未貼碼（用快速制服卡）');
+  }
+  renderCastRefStatus();
+}
+
 function renderCastEditor(){
   const box = $('castList');
   if(!box) return;
+  /* v3.9：主角都係陣容第一行（同一套標準），幾位角色＝幾條制服碼 */
+  const heroSec = resolvedSection();
+  const heroAward = heroProgress();
+  const heroAwardZh = AWARD_ZH[heroAward] || (heroAward === 'auto' ? '跟穿搭碼' : '');
+  const heroRow = `
+    <div class="castrow hero" data-hero="1">
+      <div class="ctitle"><span>⭐ 主角（角色 1）</span><span class="refchip js-heroref"></span></div>
+      <div class="refrow">
+        <button type="button" class="btn xs js-herocode">✏️ 貼／換主角制服碼</button>
+        <span class="mini" style="margin:0">而家：${esc(sectionZh(heroSec))} · ${esc(resolvedActor() === 'ai_robot' ? 'AI 機械人' : '真人角色')}${heroAwardZh ? ' · ' + esc(heroAwardZh) : ''}</span>
+      </div>
+      <div class="mini" style="margin:6px 0 0">主角碼貼喺上面「🪪 SCOUT 3D 角色穿搭碼」嗰格；貼咗就代表主角呢一套制服，唔會再問你支部。</div>
+    </div>`;
   if(!S.cast.length){
-    box.innerHTML = '<div class="mini" style="margin:0 0 8px">而家只有主角一位。想成團有唔同支部，就撳「＋ 加一位角色」。</div>';
+    box.innerHTML = heroRow + '<div class="mini" style="margin:0 0 8px">而家只有主角一位。想成團有唔同支部，就撳「＋ 加一位角色」——每位角色都會有自己一條制服碼。</div>';
   }else{
-    box.innerHTML = S.cast.map((c, i) => `
+    box.innerHTML = heroRow + S.cast.map((c, i) => `
       <div class="castrow" data-idx="${i}">
         <div class="ctitle"><span>👤 角色 ${i + 2}</span><button type="button" class="btn xs js-delcast">✕ 移除</button></div>
         <div class="cgrid">
@@ -2501,7 +2684,7 @@ function renderCastEditor(){
           <div class="cfield"><span>服裝</span><select class="js-coutfit">${outfitOptions(c.outfit)}</select></div>
           <div class="cfield"><span>姿勢</span><select class="js-cposture">${postureOptions(c.posture)}</select></div>
           <div class="cfield"><span>進度章</span><select class="js-cprogress">${progressOptions(c.progress_award)}</select></div>
-          <div class="cfield full"><span>制服碼（選填 · S3D1_...）</span><input class="js-ccode" placeholder="貼呢位角色自己嘅 SCOUT 3D 穿搭碼，留空＝用支部快速制服" value="${esc(c.code || '')}"></div>
+          <div class="cfield full"><span>🎽 制服碼 · SCOUT 3D（貼呢位角色自己嗰條，留空＝用上面支部嘅快速制服）</span><input class="js-ccode" placeholder="S3D1_...（喺 SCOUT 3D 揀好呢位角色嘅支部／章，複製動畫穿搭碼）" value="${esc(c.code || '')}"><div class="js-refchip" data-ref="${i}"></div></div>
         </div>
       </div>`).join('');
   }
@@ -2510,8 +2693,19 @@ function renderCastEditor(){
     add.disabled = S.cast.length >= 4;
     add.textContent = S.cast.length >= 4 ? '已達 5 位上限' : '＋ 加一位角色';
   }
-  box.querySelectorAll('.castrow').forEach(row => {
+  const heroBtn = box.querySelector('.js-herocode');
+  if(heroBtn){
+    heroBtn.addEventListener('click', () => {
+      const el = $('f_s3d');
+      if(!el) return;
+      el.scrollIntoView({ block: 'center', behavior: 'smooth' });
+      el.focus();
+      showToast('貼主角嗰條 S3D1_ 落上面制服區');
+    });
+  }
+  box.querySelectorAll('.castrow[data-idx]').forEach(row => {
     const i = parseInt(row.dataset.idx, 10);
+    if(!Number.isFinite(i)) return;
     row.querySelector('.js-csec').addEventListener('change', async e => {
       S.cast[i].section = e.target.value;
       updateContextHints();
@@ -2540,6 +2734,8 @@ function renderCastEditor(){
     });
     row.querySelector('.js-ccode').addEventListener('input', async e => {
       S.cast[i].code = e.target.value;
+      await refreshCastRef(i);          /* v3.9：即刻 decode，支部自動跟碼 */
+      updateContextHints();
       await refreshAllOutputs();
     });
     row.querySelector('.js-delcast').addEventListener('click', async () => {
@@ -2821,6 +3017,7 @@ async function refreshAllOutputs(){
   if(mySeq !== cmdSeq) return;
   S.latestCmd = cmd;
   $('cmdPreview').textContent = cmd;
+  renderCastRefStatus();
   saveDraft();
 }
 
@@ -2829,15 +3026,18 @@ async function handleS3dInput(){
   S.s3dRaw = val;
   if(!val){
     S.s3dDecoded = null;
+    S.s3dErr = '';
     if($('f_section')){ S.storySection = $('f_section').value || 'auto'; }
     updateContextHints();
     renderStaticPickers();
+    renderCastRefStatus();
     await refreshAllOutputs();
     return;
   }
   try{
     const d = await decodeS3dCode(val);
     S.s3dDecoded = d;
+    S.s3dErr = '';
     if(d && d.look){
       S.heroStyle = (d.look === 'simple' || d.look === 'blocky') ? 'blocky' : 'bobo';
     }
@@ -2851,10 +3051,13 @@ async function handleS3dInput(){
     }
     updateContextHints();
     renderStaticPickers();
+    renderCastEditor();
     await refreshAllOutputs();
     showToast('✅ 已成功解碼 SCOUT 3D 穿搭碼！');
   }catch(err){
     S.s3dDecoded = null;
+    S.s3dErr = (err && err.message) ? err.message : '解碼失敗';
+    renderCastRefStatus();
     const box = $('s3dDecoded');
     box.hidden = false;
     box.className = 'status err';
@@ -3094,6 +3297,12 @@ function bindEvents(){
 
   $('btnCopyCmd').addEventListener('click', async () => {
     await refreshAllOutputs();
+    const problems = castReferenceProblems();
+    if(problems.length){
+      renderCastRefStatus();
+      showToast('⛔ 制服碼有問題：' + problems[0]);
+      return;
+    }
     try{
       await navigator.clipboard.writeText(S.latestCmd);
       showToast('✅ 已複製 CMD 出片指令！去 CMD Right-click 貼上按 Enter 即刻整片');
@@ -3151,6 +3360,30 @@ async function runSelfTest(){
     && normProgress('總領袖') === 'chief' && normProgress('唔戴') === 'none']);
   /* v3.8：預設 = 跟 SCOUT 3D 穿搭碼，唔會硬寫死一級 */
   checks.push(['進度章預設跟穿搭碼', autoProbe.progress_award === 'auto' && normProgress('auto') === 'auto']);
+
+  /* v3.9：幾位角色＝幾條 SCOUT 3D 制服碼，本機唔使估 */
+  const s3dSample = await makeSampleS3dCode();
+  const s3dSampleDec = await decodeS3dCode(s3dSample);
+  const seaCode = await compressJsonWithPrefix('S3D1_', Object.assign({}, s3dSampleDec, {
+    section: 'scout', rigSection: 'scout', variant: 'sea', sectionZh: '海童軍（海事制服）'
+  }));
+  const seaDec = await decodeS3dCode(seaCode);
+  const backupRaw = S.s3dRaw, backupDec = S.s3dDecoded, backupCast = S.cast;
+  S.s3dRaw = s3dSample;
+  S.s3dDecoded = s3dSampleDec;
+  S.cast = [{ section: 'scout', code: s3dSample, ref: s3dSampleDec }, { section: 'scout', code: seaCode, ref: seaDec }];
+  const refCast = buildCharacters('scout', 'human');
+  const badProblems = (function(){
+    S.cast = [{ section: 'scout', code: 'S3D1_broken', ref: null, refErr: '格式唔啱' }];
+    const p = castReferenceProblems();
+    return p;
+  })();
+  S.s3dRaw = backupRaw; S.s3dDecoded = backupDec; S.cast = backupCast;
+  checks.push(['幾位角色＝幾條制服碼', refCast.length === 3
+    && refCast.every(c => !!c.uniform_code)
+    && refCast[0].section === 'scout' && refCast[2].section === 'sea_scout'
+    && sectionFromRef(seaDec) === 'sea_scout']);
+  checks.push(['壞碼唔會靜靜雞出片', badProblems.length === 1]);
   const ok = checks.every(c => c[1]);
   if(typeof window !== 'undefined') window.__LASTCHECKS = checks;
   $('selfTest').textContent = `© SCOUT SYSTEM · 3D 主題故事影片生成器 ${APP_VERSION} · 自檢 ${ok ? '通過 ✓' : '異常'}（${checks.map(c=>c[0]).join(' · ')}）`;
@@ -3167,6 +3400,13 @@ async function runSelfTest(){
   renderStaticPickers();
   renderShotsEditor();
   bindEvents();
+  /* 上次貼咗嘅主角制服碼：即刻重新解碼，唔會靜靜雞跌咗 */
+  if($('f_s3d') && String($('f_s3d').value || '').trim()){
+    await handleS3dInput();
+  }
+  (S.cast || []).forEach((c, i) => {
+    if(c && String(c.code || '').trim()) refreshCastRef(i);
+  });
   await refreshAllOutputs();
   await runSelfTest();
 })();
