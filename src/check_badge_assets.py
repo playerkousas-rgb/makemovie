@@ -75,6 +75,49 @@ def _refresh_manifest() -> int:
     return 0
 
 
+# ══════════════════════════════════════════════════════════════════
+# v3.8：角色參考（S3D1_ 穿搭碼）章圖名 → 本機章庫
+# ══════════════════════════════════════════════════════════════════
+# 呢啲係 SCOUT 3D 舊示範碼／新版 .webp／改過資料夾嘅名，本機一定要對得返。
+_REFERENCE_NAMES = (
+    "scout_pathfinder.png",
+    "scout_standard.png",
+    "scout_advanced.png",
+    "scout_chief.png",
+    "extra/scout_progress_pathfinder.webp",
+    "extra/scout_progress_standard.webp",
+    "extra/scout_progress_advanced.webp",
+    "extra/scout_progress_chief.webp",
+    "regions/hkir.png",
+    "regions/ekr.png",
+    "scout/prof_service_first_aider.png",
+    "scout/prof_pursuit_camper.png",
+    "badges/world_membership.png",
+)
+_REFERENCE_CACHE: list = []
+
+
+def _check_reference_names() -> list:
+    import scout3d_characters as C
+
+    problems = []
+    _REFERENCE_CACHE.clear()
+    for name in _REFERENCE_NAMES:
+        resolved = C.resolve_badge_art(name)
+        ok = (C.BADGE_DIR / resolved).is_file()
+        _REFERENCE_CACHE.append((name, resolved, ok))
+        if not ok:
+            problems.append(f"角色參考章圖名解析唔到：{name} → {resolved}")
+    return problems
+
+
+def _reference_summary() -> str:
+    if not _REFERENCE_CACHE:
+        return "（未檢查）"
+    good = sum(1 for _n, _r, ok in _REFERENCE_CACHE if ok)
+    return f"{good}/{len(_REFERENCE_CACHE)} 個 OK"
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description="檢查 SCOUT 3D 徽章資產")
     ap.add_argument("--spec", help="episode spec JSON 檔")
@@ -99,6 +142,11 @@ def main(argv: list[str] | None = None) -> int:
     problems.extend(f"rig 預設佩戴但檔案損壞：{rel}" for rel in rig_broken)
     if not args.quiet:
         print(f"[check-badge-assets] rig data 用到 {len(rig_arts)} 個章 → 缺 {len(rig_missing)}、壞 {len(rig_broken)}")
+
+    # v3.8：SCOUT 3D 角色參考（穿搭碼）帶落嚟嘅章圖名，要喺本機解析得到
+    problems.extend(_check_reference_names())
+    if not args.quiet:
+        print(f"[check-badge-assets] 角色參考章圖名（舊碼／.webp／改資料夾）解析：{_reference_summary()}")
 
     spec = None
     if args.spec:

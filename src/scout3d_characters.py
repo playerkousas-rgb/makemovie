@@ -38,6 +38,172 @@ _PROGRESS_AWARD_ART = {
     "chief": "extra/scout_progress_chief.png",
 }
 
+# ═══════════════════════════════════════════════════════════════════
+# v3.8：SCOUT 3D 角色參考（S3D1_ 穿搭碼）→ 本機章庫
+# SCOUT 3D 匯出嘅章圖名同本機章庫唔一定一樣（舊示範名、新版 .webp、子資料夾改名），
+# 全部喺本機解析，唔會上網；解析唔到就大聲報錯（fail_loud）。
+# ═══════════════════════════════════════════════════════════════════
+_BADGE_ART_ALIASES = {
+    # 進度性獎章：舊示範碼／簡名 → 真實檔名
+    "scout_pathfinder.png": "extra/scout_progress_pathfinder.png",
+    "scout_standard.png": "extra/scout_progress_standard.png",
+    "scout_advanced.png": "extra/scout_progress_advanced.png",
+    "scout_chief.png": "extra/scout_progress_chief.png",
+    "scout_progress_pathfinder.png": "extra/scout_progress_pathfinder.png",
+    "scout_progress_standard.png": "extra/scout_progress_standard.png",
+    "scout_progress_advanced.png": "extra/scout_progress_advanced.png",
+    "scout_progress_chief.png": "extra/scout_progress_chief.png",
+    "pathfinder_award.png": "extra/scout_progress_pathfinder.png",
+    "standard_award.png": "extra/scout_progress_standard.png",
+    "advanced_award.png": "extra/scout_progress_advanced.png",
+    "chief_award.png": "extra/scout_progress_chief.png",
+    # 地域章（舊碼 regions/<區>.png，本機喺 districts/region_<區>.png）
+    "regions/hkir.png": "districts/region_hkir.png",
+    "regions/region_hkir.png": "districts/region_hkir.png",
+    # 專科章（舊碼 scout/prof_<name>.png，本機喺 scout_prof/<name>.png）
+    "scout/prof_service_first_aider.png": "scout_prof/service_first_aider.png",
+    "scout/prof_pursuit_camper.png": "scout_prof/pursuit_camper.png",
+}
+
+_BADGE_ART_INDEX: Optional[Dict[str, str]] = None
+
+
+def _badge_art_index() -> Dict[str, str]:
+    """本機章庫 basename → 相對路徑（同名多過一個就唔用，免猜錯）。"""
+    global _BADGE_ART_INDEX
+    if _BADGE_ART_INDEX is None:
+        idx: Dict[str, str] = {}
+        dup: set = set()
+        for f in BADGE_DIR.rglob("*"):
+            if not f.is_file() or f.suffix.lower() not in (".png", ".webp", ".jpg", ".jpeg"):
+                continue
+            rel = f.relative_to(BADGE_DIR).as_posix()
+            base = f.name.lower()
+            if base in idx:
+                dup.add(base)
+            idx[base] = rel
+        for d in dup:
+            idx.pop(d, None)
+        _BADGE_ART_INDEX = idx
+    return _BADGE_ART_INDEX
+
+
+def resolve_badge_art(rel_file: str) -> str:
+    """將 SCOUT 3D 碼／舊 spec 嘅章圖名，解析成本機真實檔名（相對 BADGE_DIR）。
+
+    次序：原樣 → 換 .png 試（新版 SCOUT 3D 用 .webp）→ 別名表 → 同名檔案搵一次。
+    解析唔到就原樣回傳，交由 `_get_badge_rgba()` 大聲報錯。
+    """
+    clean = str(rel_file or "").strip().lstrip("/")
+    if clean.startswith("badges/"):
+        clean = clean[len("badges/"):]
+    if not clean:
+        return clean
+
+    def _ok(rel: str) -> bool:
+        return (BADGE_DIR / rel).is_file()
+
+    if _ok(clean):
+        return clean
+
+    # 1) 新版 SCOUT 3D 匯出 .webp／.jpg：本機有同名 .png 就用
+    stem = clean.rsplit(".", 1)[0]
+    for ext in (".png", ".PNG", ".webp", ".jpg", ".jpeg"):
+        cand = stem + ext
+        if _ok(cand):
+            return cand
+
+    # 2) 已知舊名 → 真實檔名
+    alias = _BADGE_ART_ALIASES.get(clean.lower())
+    if alias and _ok(alias):
+        return alias
+
+    # 3) 地域章：regions/<區>.png → districts/region_<區>.png（本機真實檔名）
+    low = clean.lower()
+    if low.startswith("regions/"):
+        cand = "districts/region_" + low.rsplit("/", 1)[-1]
+        if _ok(cand):
+            return cand
+
+    # 4) 用 basename 喺章庫搵（一定要唯一，唔會亂配）
+    hit = _badge_art_index().get(low.rsplit("/", 1)[-1])
+    if hit and _ok(hit):
+        return hit
+
+    return clean
+
+
+# ── 進度性獎章：由角色參考（穿搭碼）讀出級別 ────────────────────────
+_PROGRESS_TEXT_HINTS = (
+    ("pathfinder", ("pathfinder", "探索")),
+    ("standard", ("standard", "標準", "标准")),
+    ("advanced", ("advanced", "高級", "高级")),
+    ("chief", ("chief", "總領袖", "总领袖")),
+)
+_PROGRESS_ALIASES = {
+    "none": "none", "no": "none", "off": "none", "nil": "none",
+    "冇": "none", "無": "none", "唔戴": "none", "未考獲": "none",
+    "auto": "auto", "穿搭碼": "auto", "跟穿搭碼": "auto", "跟码": "auto",
+    "pathfinder": "pathfinder", "探索": "pathfinder", "童軍探索獎章": "pathfinder",
+    "standard": "standard", "標準": "standard", "童軍標準獎章": "standard",
+    "advanced": "advanced", "高級": "advanced", "童軍高級獎章": "advanced",
+    "chief": "chief", "總領袖": "chief", "總領袖獎章": "chief",
+}
+
+
+def norm_progress_award(value: Any) -> str:
+    """`none`／`pathfinder`／`standard`／`advanced`／`chief`／`auto`；唔識就回傳空字串。"""
+    key = str(value or "").strip().lower()
+    if not key:
+        return ""
+    if key in _PROGRESS_ALIASES:
+        return _PROGRESS_ALIASES[key]
+    for level, hints in _PROGRESS_TEXT_HINTS:
+        if any(h in key for h in hints):
+            return level
+    return ""
+
+
+def progress_level_from_code(cfg: Optional[Dict[str, Any]]) -> str:
+    """由 SCOUT 3D 穿搭碼（角色參考）讀出進度性獎章級別；冇就回傳空字串。"""
+    if not isinstance(cfg, dict):
+        return ""
+
+    for k in ("progress_award", "progressAward", "progress", "awardLevel"):
+        lv = norm_progress_award(cfg.get(k))
+        if lv and lv != "auto":
+            return lv
+
+    for b in cfg.get("badges") or []:
+        if not isinstance(b, dict):
+            continue
+        b_id = str(b.get("id") or b.get("key") or "")
+        b_key = str(b.get("key") or "")
+        if b_id != "progressAward" and not b_key.startswith("progressAward"):
+            continue
+        for k in ("choice", "level", "awardLevel", "id"):
+            lv = norm_progress_award(b.get(k))
+            if lv and lv != "auto":
+                return lv
+        art = str(b.get("art") or "").rsplit("/", 1)[-1].lower()
+        for level, hints in _PROGRESS_TEXT_HINTS:
+            if any(h in art for h in hints):
+                return level
+        zh = str(b.get("zh") or b.get("name") or "")
+        lv = norm_progress_award(zh)
+        if lv and lv != "auto":
+            return lv
+
+    # 最後：章名清單（badgeNamesZh / names）有寫「高級獎章」都可以認
+    for k in ("badgeNamesZh", "names", "badgeNames"):
+        for name in cfg.get(k) or []:
+            text = str(name or "")
+            if "獎章" in text or "奖章" in text or "award" in text.lower():
+                lv = norm_progress_award(text)
+                if lv and lv != "auto":
+                    return lv
+    return ""
+
 # 155 cm Scout -> 2.418 world units (matches existing camera framing across all shots)
 CM_SCALE: float = 0.0156
 
@@ -303,9 +469,7 @@ def _get_badge_rgba(
 
     if not rel_file:
         return None
-    clean = rel_file.lstrip("/")
-    if clean.startswith("badges/"):
-        clean = clean[len("badges/") :]
+    clean = resolve_badge_art(rel_file)
     if clean in _TEX_CACHE:
         return _TEX_CACHE[clean]
     full = BADGE_DIR / clean
@@ -657,6 +821,12 @@ def draw_scout_figure(
             s3d_custom = decode_s3d_code(cfg.get("s3d_custom"))
 
     custom_cfg = decode_s3d_code(s3d_custom) if s3d_custom is not None else None
+    # v3.8：角色參考（穿搭碼）本身就係真相 —— 碼入面寫明邊一級就用邊一級；
+    # spec 明確指定（唔係 auto／空）就照 spec；otherwise 引擎預設 = 標準獎章。
+    _lvl = norm_progress_award(progress_award) if progress_award is not None else ""
+    if _lvl in ("", "auto"):
+        _lvl = progress_level_from_code(custom_cfg) or "standard"
+    progress_award = _lvl
     if custom_cfg:
         raw_sec = str(custom_cfg.get("rigSection") or custom_cfg.get("section") or section).lower().strip()
         raw_var = str(custom_cfg.get("variant") or "").lower().strip()
@@ -735,7 +905,19 @@ def draw_scout_figure(
         if isinstance(nb, str) and nb.startswith("#"):
             custom_neck_border = nb.strip()
         if isinstance(custom_cfg.get("badges"), list) and len(custom_cfg["badges"]) > 0:
-            badges = custom_cfg["badges"]
+            # v3.8：穿搭碼會帶埋佢自己嗰粒進度章（舊碼甚至係唔存在嘅圖名）。
+            # 進度章一律由本機 rig 畫（4×4、右胸袋、壓喺章帶上），級別跟碼／spec。
+            code_badges = [
+                b for b in custom_cfg["badges"]
+                if str(b.get("id") or b.get("key") or "") != "progressAward"
+            ]
+            rig_progress = next(
+                (b for b in default_badges if str(b.get("id") or "") == "progressAward"),
+                None,
+            )
+            if rig_progress is not None:
+                code_badges = code_badges + [dict(rig_progress)]
+            badges = code_badges
 
     L = gen_entry["layout"]
     B = L["B"]

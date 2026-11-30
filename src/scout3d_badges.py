@@ -112,13 +112,25 @@ def check_arts(arts: Iterable[str]) -> Tuple[List[str], List[str]]:
     """回傳 (缺失清單, 損壞清單)，兩個都係相對路徑。"""
     missing: List[str] = []
     broken: List[str] = []
-    for rel in sorted(set(normalize_rel(a) for a in arts if a)):
+    resolve = _resolve_art()
+    for raw in sorted(set(normalize_rel(a) for a in arts if a)):
+        # v3.8：SCOUT 3D 角色參考用嘅名（舊示範名／.webp／改過資料夾）先解析成本機真實檔名
+        rel = resolve(raw) if resolve else raw
         p = BADGE_DIR / rel
         if not p.is_file():
-            missing.append(rel)
+            missing.append(raw)
         elif not file_is_png(p):
-            broken.append(rel)
+            broken.append(raw)
     return missing, broken
+
+
+def _resolve_art():
+    """延遲 import，避開 scout3d_badges ↔ scout3d_characters 循環 import。"""
+    try:
+        from scout3d_characters import resolve_badge_art
+    except Exception:
+        return None
+    return resolve_badge_art
 
 
 def _format_problem(title: str, items: List[str], hint: str) -> str:

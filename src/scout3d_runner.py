@@ -59,6 +59,8 @@ from scout3d_characters import (
     ANIMAL_SPECIES,
     draw_turntable_pedestal,
     resolve_character_preset,
+    norm_progress_award,
+    progress_level_from_code,
 )
 from spec_loader import ensure_font_path
 
@@ -869,7 +871,7 @@ def normalize_episode_spec(raw: Dict[str, Any], subtitle_override: Optional[Dict
     # v3.7：進度性獎章（童軍／海／空）—— 之前冇得揀，成個支部都冇進度章
     default_progress_award = _norm_progress_award(
         raw.get("progress_award") or raw.get("progress") or raw.get("progress_award_level")
-    ) or "standard"
+    ) or "auto"
     default_species = _norm_species(raw.get("species") or raw.get("animal"))
     default_posture = _norm_posture(raw.get("posture") or raw.get("pose") or raw.get("gait"))
     default_outfit = _norm_outfit(raw.get("outfit") or raw.get("clothes") or raw.get("costume"))
@@ -887,6 +889,10 @@ def normalize_episode_spec(raw: Dict[str, Any], subtitle_override: Optional[Dict
             if code_raw is None and isinstance(uniform_code, str) and uniform_code.strip().upper().startswith(("S3D", "{")):
                 code_raw = uniform_code
             code = decode_s3d_code(code_raw)
+            # v3.8：主角自己冇寫碼，就用 spec 帶落嚟嘅 SCOUT 3D 角色參考（S3D1_）。
+            # 以前一加第二位角色，主角嘅制服參考就會靜靜雞跌咗，變返預設制服。
+            if code is None and i == 0 and s3d_custom:
+                code = s3d_custom
             sec = (
                 _norm_story_section(raw_ref)
                 or _section_from_s3d(code)
@@ -1232,6 +1238,15 @@ def _apply_camera_move(cam: Camera3D, move: Any, u: float, lt: float) -> Camera3
 _ACTOR_SASH_SECTIONS = ("scout", "sea_scout", "air_scout")
 
 
+def _resolve_actor_award(progress_award: Any, s3d_custom: Any) -> str:
+    """v3.8：角色參考（S3D1_ 穿搭碼）寫明進度章級別就跟碼；冇碼／冇寫就交返 'auto'。"""
+    lvl = _norm_progress_award(progress_award)
+    if lvl not in ("", "auto"):
+        return lvl
+    code = s3d_custom if isinstance(s3d_custom, dict) else decode_s3d_code(s3d_custom)
+    return progress_level_from_code(code) or "auto"
+
+
 def _make_actor(
     section: str = "scout",
     skin: str = "human",
@@ -1266,7 +1281,7 @@ def _make_actor(
         "posture": _norm_posture(posture),
         "outfit": outfit,
         "fur": _species_fur_hex(_norm_species(species), fur) if _norm_species(species) else "",
-        "progress_award": _norm_progress_award(progress_award),
+        "progress_award": _resolve_actor_award(progress_award, s3d_custom),
     }
 
 
@@ -1295,23 +1310,12 @@ _OUTFIT_STYLE_ALIASES = {
 }
 
 
-_PROGRESS_AWARD_KEYS = ("none", "pathfinder", "standard", "advanced", "chief")
-_PROGRESS_AWARD_ALIASES = {
-    "none": "none", "no": "none", "off": "none", "nil": "none",
-    "冇": "none", "無": "none", "唔戴": "none", "未考獲": "none",
-    "pathfinder": "pathfinder", "探索": "pathfinder", "童軍探索獎章": "pathfinder", "explore": "pathfinder",
-    "standard": "standard", "標準": "standard", "童軍標準獎章": "standard",
-    "advanced": "advanced", "高級": "advanced", "童軍高級獎章": "advanced",
-    "chief": "chief", "總領袖": "chief", "總領袖獎章": "chief", "chiesf": "chief",
-}
+_PROGRESS_AWARD_KEYS = ("none", "pathfinder", "standard", "advanced", "chief", "auto")
 
 
 def _norm_progress_award(value: Any) -> str:
-    """童軍／海事／航空童軍嘅進度性獎章級別（none／pathfinder／standard／advanced／chief）。"""
-    key = str(value or "").strip().lower()
-    if not key:
-        return ""
-    return _PROGRESS_AWARD_ALIASES.get(key, "")
+    """進度性獎章級別（none／pathfinder／standard／advanced／chief／auto）。"""
+    return norm_progress_award(value)
 
 
 def _norm_posture(value: Any) -> str:
