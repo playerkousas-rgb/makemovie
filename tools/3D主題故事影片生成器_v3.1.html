@@ -4,11 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="copyright" content="© SCOUT SYSTEM">
-<meta name="app-version" content="v3.7.0">
+<meta name="app-version" content="v3.8.0">
 <meta name="robots" content="noindex">
-<title>3D 主題故事影片生成器 v3.7.0 — © SCOUT SYSTEM</title>
+<title>3D 主題故事影片生成器 v3.8.0 — © SCOUT SYSTEM</title>
 <!--
-  3D 主題故事影片生成器 v3.7.0 · © SCOUT SYSTEM
+  3D 主題故事影片生成器 v3.8.0 · © SCOUT SYSTEM
   純前端 · 直呼 Gemini API（支援 Gemini Canvas 自動攔截） · 唔經任何後端
 
   v3.1 升級重點（場景真正自由：AI 用基本形狀自己砌，冇清單）：
@@ -33,6 +33,15 @@
        唔會再夾硬插入舊 preset 道具。
     6. 【構圖規則】AI prompt 加入三層景深、地平線壓低、頭頂留白、主色 ≤3 等規則，
        再加「畀一塊 ≥3×3 嘅地面 box」提示，畫面自然整齊。
+
+  v3.8 升級重點（SCOUT 3D 角色參考 → 本機出片，一條龍唔會斷）：
+    1. 【跟穿搭碼】「🎖️ 進度性獎章」預設改為「跟 SCOUT 3D 穿搭碼」：
+       你喺 SCOUT 3D 揀咗邊一級（探索／標準／高級／總領袖），貼落嚟嘅 S3D1_ 碼就戴邊一級；
+       碼入面冇寫就出標準獎章。想強制某一級就照樣揀，你揀嘅一定贏。
+    2. 【章圖名自動對】SCOUT 3D 舊示範碼／新版 .webp 檔名，本機自動對返章庫真實檔名
+       （例：scout_pathfinder.png → extra/scout_progress_pathfinder.png、regions/hkir.png →
+       districts/region_hkir.png），唔會再「缺少徽章圖」即刻炸片。
+    3. 【示範穿搭碼修正】工具內置示範碼本身有 4 個唔存在嘅檔名，已改正，撳一下即刻出得到片。
 
   v3.7 升級重點（童軍進度性獎章真係戴得上身）：
     1. 【可以揀進度章】新增「🎖️ 進度性獎章」選單：探索／標準／高級／總領袖／唔戴，
@@ -323,7 +332,7 @@ main{max-width:1400px;margin:0 auto;padding:22px;display:grid;grid-template-colu
         </div>
       </div>
     </details>
-    <span class="ver" id="ver">v3.7.0</span>
+    <span class="ver" id="ver">v3.8.0</span>
   </div>
 </header>
 
@@ -437,13 +446,14 @@ main{max-width:1400px;margin:0 auto;padding:22px;display:grid;grid-template-colu
           <div class="field" style="margin-bottom:0">
             <label>🎖️ 進度性獎章</label>
             <select id="f_progress">
-              <option value="standard">標準獎章（預設）</option>
+              <option value="auto" selected>跟 SCOUT 3D 穿搭碼（冇碼＝標準獎章）</option>
+              <option value="standard">標準獎章</option>
               <option value="pathfinder">探索獎章</option>
               <option value="advanced">高級獎章</option>
               <option value="chief">總領袖獎章</option>
               <option value="none">唔戴進度章</option>
             </select>
-            <div class="mini">掛喺右胸袋，童軍／海事／航空童軍支部先有；每位角色可以喺陣容度分開揀。</div>
+            <div class="mini">掛喺右胸袋，童軍／海事／航空童軍支部先有。預設「跟穿搭碼」＝角色參考寫邊級就戴邊級；想強制某一級就喺度揀，每位角色亦可以喺陣容度分開揀。</div>
           </div>
         </div>
 
@@ -697,8 +707,8 @@ main{max-width:1400px;margin:0 auto;padding:22px;display:grid;grid-template-colu
 /* ══════════════════════════════════════════════════════════════════
    基本設定（對齊 IG貼文生成器 v1.4.0 Canvas 自動攔截機制）
    ══════════════════════════════════════════════════════════════════ */
-const VERSION = 'v3.7.0';
-const APP_VERSION = 'v3.7.0';
+const VERSION = 'v3.8.0';
+const APP_VERSION = 'v3.8.0';
 const apiKey  = "";   /* 【唔好改】Gemini Canvas 環境會透過 fetch 攔截自動注入 */
 let   userKey = "";
 
@@ -1144,14 +1154,14 @@ async function makeSampleS3dCode(){
     badges: [
       { key:'membership', id:'membership', zh:'世界會員章', mount:'torso', onSash:false, facing:'front', shape:'circle', w:3.6, h:3.6, x:7.0, y:97.5, z:7.2, rotZ:0, art:'world_membership.png' },
       { key:'hongKong', id:'hongKong', zh:'香港童軍章', mount:'torso', onSash:false, facing:'front', shape:'rect', w:3.6, h:4.6, x:-7.0, y:97.5, z:7.2, rotZ:0, art:'hong_kong_badge.png' },
-      { key:'progressAward', id:'progressAward', zh:'探索獎章', mount:'torso', onSash:false, facing:'front', shape:'rect', w:4.0, h:2.8, x:7.0, y:103.5, z:7.2, rotZ:0, art:'scout_pathfinder.png' },
+      { key:'progressAward', id:'progressAward', zh:'探索獎章', mount:'torso', onSash:false, facing:'front', shape:'rect', w:4.0, h:2.8, x:7.0, y:103.5, z:7.2, rotZ:0, art:'extra/scout_progress_pathfinder.png' },
       { key:'troop', id:'troop', zh:'香港第 125 旅旅號', mount:'r', onSash:false, facing:'front', shape:'rect', w:7.0, h:2.1, armLocalPos:[-4.2,-2.2,0.0], armArtRight:[0,0,1], art:'__dyn_troop__', dyn:{ kind:'troopTape', no:125 } },
-      { key:'region', id:'region', zh:'香港島地域章', mount:'r', onSash:false, facing:'front', shape:'rect', w:3.6, h:4.2, armLocalPos:[-4.2,-5.8,-2.0], armArtRight:[0,0,1], art:'regions/hkir.png' },
+      { key:'region', id:'region', zh:'香港島地域章', mount:'r', onSash:false, facing:'front', shape:'rect', w:3.6, h:4.2, armLocalPos:[-4.2,-5.8,-2.0], armArtRight:[0,0,1], art:'districts/region_hkir.png' },
       { key:'district', id:'district', zh:'灣仔區章', mount:'r', onSash:false, facing:'front', shape:'rect', w:3.6, h:4.2, armLocalPos:[-4.2,-5.8,2.0], armArtRight:[0,0,1], art:'districts/wan_chai.png' },
       { key:'meritorious', id:'meritorious', zh:'2025 優異旅團章', mount:'r', onSash:false, facing:'front', shape:'circle', w:3.5, h:3.5, armLocalPos:[-4.2,-10.2,0.0], armArtRight:[0,0,1], art:'meritorious_base_blue.png', dyn:{ kind:'merit', year:2025 } },
       { key:'patrol', id:'patrol', zh:'獾小隊章', mount:'r', onSash:false, facing:'front', shape:'rect', w:4.4, h:2.6, armLocalPos:[-4.2,-13.8,0.0], armArtRight:[0,0,1], art:'patrols/badger.png' },
-      { key:'prof1', id:'profServiceFirstAider', zh:'急救專科章', mount:'torso', onSash:true, facing:'front', shape:'circle', w:3.2, h:3.2, x:4.2, y:102.0, z:7.5, rotZ:-0.52, art:'scout/prof_service_first_aider.png' },
-      { key:'prof2', id:'profPursuitCamper', zh:'露營專科章', mount:'torso', onSash:true, facing:'front', shape:'circle', w:3.2, h:3.2, x:1.8, y:97.8, z:7.5, rotZ:-0.52, art:'scout/prof_pursuit_camper.png' }
+      { key:'prof1', id:'profServiceFirstAider', zh:'急救專科章', mount:'torso', onSash:true, facing:'front', shape:'circle', w:3.2, h:3.2, x:4.2, y:102.0, z:7.5, rotZ:-0.52, art:'scout_prof/service_first_aider.png' },
+      { key:'prof2', id:'profPursuitCamper', zh:'露營專科章', mount:'torso', onSash:true, facing:'front', shape:'circle', w:3.2, h:3.2, x:1.8, y:97.8, z:7.5, rotZ:-0.52, art:'scout_prof/pursuit_camper.png' }
     ]
   };
   return await compressJsonWithPrefix('S3D1_', sample);
@@ -1194,7 +1204,7 @@ function saveDraft(){
       species: ($('f_species') || {}).value || '',
       outfit: ($('f_outfit') || {}).value || '',
       posture: ($('f_posture') || {}).value || '',
-      progress: ($('f_progress') || {}).value || 'standard',
+      progress: ($('f_progress') || {}).value || 'auto',
       series: ($('f_series') || {}).value || '',
       epid: ($('f_epid') || {}).value || ''
     };
@@ -2131,7 +2141,7 @@ function postureOptions(cur){
   return list.map(([val, label]) => `<option value="${val}"${val === v ? ' selected' : ''}>${label}</option>`).join('');
 }
 function progressOptions(cur){
-  const list = [['', '跟隨主角'], ['none', '唔戴'], ['pathfinder', '探索'], ['standard', '標準'], ['advanced', '高級'], ['chief', '總領袖']];
+  const list = [['', '跟隨主角'], ['auto', '跟穿搭碼'], ['none', '唔戴'], ['pathfinder', '探索'], ['standard', '標準'], ['advanced', '高級'], ['chief', '總領袖']];
   const v = String(cur || '');
   return list.map(([val, label]) => `<option value="${val}"${val === v ? ' selected' : ''}>${label}</option>`).join('');
 }
@@ -2142,6 +2152,7 @@ function normProgress(v){
   if(['standard', '標準', '標準獎章'].indexOf(k) >= 0) return 'standard';
   if(['advanced', '高級', '高級獎章'].indexOf(k) >= 0) return 'advanced';
   if(['chief', '總領袖', '總領袖獎章'].indexOf(k) >= 0) return 'chief';
+  if(['auto', '穿搭碼', '跟穿搭碼', '跟碼', '預設'].indexOf(k) >= 0) return 'auto';
   return '';
 }
 function normPosture(v){
@@ -2220,8 +2231,9 @@ function castPickProgress(c, i){
 }
 function heroProgress(){
   const v = ($('f_progress') || {}).value;
-  /* 引擎預設就係標準獎章：呢個 select 一定要直接決定畫面上戴邊個章 */
-  return normProgress(v) || 'standard';
+  /* v3.8：預設 'auto' = 跟 SCOUT 3D 穿搭碼；冇碼時引擎自己出標準獎章。
+     揀咗某一級就一律以你揀嘅為準（唔會被舊碼蓋過）。 */
+  return normProgress(v) || 'auto';
 }
 function heroSpecies(){
   const manual = normSpecies(($('f_species') || {}).value || '');
@@ -3130,10 +3142,15 @@ async function runSelfTest(){
   const progList = (progProbe.characters && progProbe.characters.length)
     ? progProbe.characters
     : buildCharacters(resolvedSection(), resolvedActor());
-  if($('f_progress')) $('f_progress').value = progBackup || 'standard';
+  const autoBackup = progBackup;
+  if($('f_progress')) $('f_progress').value = 'auto';
+  const autoProbe = buildEpisodeSpec();
+  if($('f_progress')) $('f_progress').value = autoBackup || 'auto';
   checks.push(['進度性獎章逐級入 spec', progProbe.progress_award === 'chief'
     && progList.length > 0 && progList.every(c => c.progress_award === 'chief')
     && normProgress('總領袖') === 'chief' && normProgress('唔戴') === 'none']);
+  /* v3.8：預設 = 跟 SCOUT 3D 穿搭碼，唔會硬寫死一級 */
+  checks.push(['進度章預設跟穿搭碼', autoProbe.progress_award === 'auto' && normProgress('auto') === 'auto']);
   const ok = checks.every(c => c[1]);
   if(typeof window !== 'undefined') window.__LASTCHECKS = checks;
   $('selfTest').textContent = `© SCOUT SYSTEM · 3D 主題故事影片生成器 ${APP_VERSION} · 自檢 ${ok ? '通過 ✓' : '異常'}（${checks.map(c=>c[0]).join(' · ')}）`;

@@ -378,6 +378,29 @@ v3.6 只係「全片一律標準獎章」；而家**你揀咩就戴咩**：
 
 級別對照（真實出片截圖）：`preview/scout_progress_levels.png`。
 
+### 6h. SCOUT 3D 角色參考 → 本機出片（v3.8）
+
+出片流程固定係：**SCOUT 3D 出角色參考（`S3D1_…` 穿搭碼）→ AI 寫劇本 → 本機 MAKEMOVIE 讀 spec 出片**。
+所以「碼寫嘅嘢，本機一定畫得出」係硬要求。v3.8 補咗三條斷鏈：
+
+1. **章圖名自動對返本機章庫**（`resolve_badge_art()`）：
+   次序＝原樣 → 換 `.png`（新版 SCOUT 3D 用 `.webp`）→ 已知別名 → 同名檔唯一命中。
+   - `scout_pathfinder.png` → `extra/scout_progress_pathfinder.png`
+   - `extra/scout_progress_chief.webp` → `extra/scout_progress_chief.png`
+   - `regions/hkir.png` → `districts/region_hkir.png`
+   - `scout/prof_service_first_aider.png` → `scout_prof/service_first_aider.png`
+   解析唔到照舊 **fail loud**（唔會靜靜雞出錯片）；`python src\check_badge_assets.py` 會印
+   「角色參考章圖名解析：13/13 個 OK」。
+2. **進度章唔再靠碼入面嗰張圖**：碼寫邊一級就跟邊一級，但圖同位置一律用本機 rig
+   （4×4、右胸袋、壓喺章帶上），所以舊碼（例如示範碼寫 `scout_pathfinder.png`）一樣畫得到。
+   級別來源優先次序：**spec 明確指定 > 穿搭碼 > 引擎預設（標準獎章）**。
+   HTML 個選單預設係「跟 SCOUT 3D 穿搭碼」，所以你喺 SCOUT 3D 揀總領袖，貼碼落嚟就係總領袖。
+3. **多角色唔會跌咗主角嘅碼**：以前加咗角色 2–5 之後，`characters` 一出現，主角嘅
+   `s3d_custom` 就會被忽略（變返預設制服）；而家主角冇自己嗰條碼時會承接 spec 帶落嚟嘅角色參考。
+
+驗證（真實出片截圖）：`preview/scout_reference_chain.png` —— 碼寫總領袖 / 碼寫探索 /
+碼總領袖但 spec 揀「唔戴」/ 碼探索但 spec 揀高級，四格都跟得住。
+
 要更新章庫／重編 rig：
 
 ```bat
