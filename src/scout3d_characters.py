@@ -390,13 +390,18 @@ def decode_s3d_code(raw_val: Union[str, Dict[str, Any], None]) -> Optional[Dict[
 
     s = s.replace("+", "-").replace("/", "_")
     pad = "=" * ((4 - len(s) % 4) % 4)
-    raw_bytes = base64.urlsafe_b64decode((s + pad).encode("ascii"))
-    if is_zlib:
-        try:
-            raw_bytes = zlib.decompress(raw_bytes)
-        except zlib.error:
-            raw_bytes = zlib.decompress(raw_bytes, -zlib.MAX_WBITS)
-    obj = json.loads(raw_bytes.decode("utf-8"))
+    # v3.9：壞碼（base64／zlib／JSON 壞）一律 return None，唔好拋 raw traceback；
+    # 交由 runner 出「制服碼解唔到」嘅人話錯誤。
+    try:
+        raw_bytes = base64.urlsafe_b64decode((s + pad).encode("ascii"))
+        if is_zlib:
+            try:
+                raw_bytes = zlib.decompress(raw_bytes)
+            except zlib.error:
+                raw_bytes = zlib.decompress(raw_bytes, -zlib.MAX_WBITS)
+        obj = json.loads(raw_bytes.decode("utf-8"))
+    except Exception:
+        return None
     return obj if isinstance(obj, dict) else None
 
 

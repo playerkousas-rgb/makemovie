@@ -401,6 +401,30 @@ v3.6 只係「全片一律標準獎章」；而家**你揀咩就戴咩**：
 驗證（真實出片截圖）：`preview/scout_reference_chain.png` —— 碼寫總領袖 / 碼寫探索 /
 碼總領袖但 spec 揀「唔戴」/ 碼探索但 spec 揀高級，四格都跟得住。
 
+### 6i. 幾位角色 ＝ 幾套 SCOUT 3D 制服（v3.9）
+
+原則：**角色參考（`S3D1_…` 碼）就係真相，本機唔准估**。所以 spec 而家係逐位角色各自帶碼：
+
+```json
+"characters": [
+  {"section": "scout",      "uniform_code": "S3D1_…"},   // 主角都有碼
+  {"section": "sea_scout",  "uniform_code": "S3D1_…"}
+]
+```
+
+- **HTML**：角色陣容第一行係「⭐ 主角」，之後每位角色一行，每行一條自己嘅制服碼；
+  上面寫住「👥 5 位角色 · 🎽 5 套 SCOUT 3D 制服 · 0 位用快速制服卡」，邊個未貼一眼睇到。
+- **貼碼即刻 decode**：出「✅ 海童軍 · 12 粒章 · 總領袖獎章」晶片，該行支部自動跟碼。
+- **解碼失敗即鎖**：晶片紅字＋複製 CMD 掣停用（唔會出咗片先發現）。
+- **runner 以碼為準**：`characters[i].uniform_code` 解到就用碼嘅支部／性別／帽／每粒章／
+  進度章級別；如果 spec 寫嘅支部同碼唔同，會印
+  「ℹ 角色 2（角色2）支部跟穿搭碼：sea_scout（spec 寫 scout）」再照碼畫。
+- **壞碼唔會靜靜雞**：寫咗 `S3D1_…` 但解唔到（base64／zlib／JSON 壞）→ 出片前停，列出邊位角色出事；
+  `uniform_code` 只寫支部字串（`"scout"`）嘅舊 spec 照舊當支部，唔會誤判。
+
+驗證（真實出片截圖）：`preview/scout_multi_uniform_codes.png` —— 同一個鏡頭，
+`characters[0]` 跟 A 碼（童軍 · 米色衫）、`characters[1]` 跟 B 碼（海童軍 · 深藍衫），兩套制服各自上身。
+
 要更新章庫／重編 rig：
 
 ```bat

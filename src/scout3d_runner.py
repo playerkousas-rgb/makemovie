@@ -597,6 +597,16 @@ def _norm_story_section(value: Any) -> Optional[str]:
     return _STORY_SECTION_ALIASES.get(raw_key)
 
 
+class UniformCodeError(Exception):
+    """角色參考（S3D1_ 穿搭碼）壞咗：本機唔會估，直接停。"""
+
+
+def _looks_like_s3d_code(value: Any) -> bool:
+    """同 HTML 一樣：只有 S3D1_／S3D_／{...} 先當係穿搭碼，其餘當支部字串。"""
+    text = str(value or "").strip()
+    return text[:5].upper().startswith(("S3D1_", "S3D_")) or text.startswith("{")
+
+
 def _section_from_s3d(code: Optional[Dict[str, Any]]) -> Optional[str]:
     """Return the Scout section encoded inside a decoded S3D outfit code."""
     if not code:
@@ -880,6 +890,9 @@ def normalize_episode_spec(raw: Dict[str, Any], subtitle_override: Optional[Dict
     cast_raw = raw.get("characters") or raw.get("cast")
     explicit_cast = isinstance(cast_raw, list) and len(cast_raw) > 0
     ep_cast: List[Dict[str, Any]] = []
+    bad_codes: List[str] = []
+    if s3d_custom is None and _looks_like_s3d_code(raw.get("s3d_code") or raw.get("s3d_custom")):
+        bad_codes.append("主角（spec.s3d_custom）")
     if explicit_cast:
         for i, item in enumerate(list(cast_raw)[:5]):
             c = item if isinstance(item, dict) else {"section": item}
@@ -889,16 +902,30 @@ def normalize_episode_spec(raw: Dict[str, Any], subtitle_override: Optional[Dict
             if code_raw is None and isinstance(uniform_code, str) and uniform_code.strip().upper().startswith(("S3D", "{")):
                 code_raw = uniform_code
             code = decode_s3d_code(code_raw)
+            # v3.9：寫咗碼但解唔到 —— 唔准估，直接停（HTML 亦會鎖住 CMD）
+            if code is None and _looks_like_s3d_code(code_raw):
+                bad_codes.append(f"角色 {i + 1}（{c.get('name') or '未命名'}）")
             # v3.8：主角自己冇寫碼，就用 spec 帶落嚟嘅 SCOUT 3D 角色參考（S3D1_）。
             # 以前一加第二位角色，主角嘅制服參考就會靜靜雞跌咗，變返預設制服。
             if code is None and i == 0 and s3d_custom:
                 code = s3d_custom
-            sec = (
+            # v3.9：貼咗角色參考（S3D1_ 碼）就以碼為準 —— 本機唔會用行嘅支部去蓋過套制服。
+            declared_sec = (
                 _norm_story_section(raw_ref)
-                or _section_from_s3d(code)
                 or _norm_story_section(uniform_code)
+                or ""
+            )
+            code_sec = _section_from_s3d(code)
+            sec = (
+                code_sec
+                or declared_sec
                 or default_section
             )
+            if code_sec and declared_sec and code_sec != declared_sec:
+                print(
+                    f"  [scout3d-runner] ℹ 角色 {i + 1}（{c.get('name') or '未命名'}）"
+                    f"支部跟穿搭碼：{code_sec}（spec 寫 {declared_sec}）"
+                )
             if sec not in SECTION_STYLES:
                 sec = "scout"
             if "actor_skin" in c or "skin" in c:
@@ -956,6 +983,13 @@ def normalize_episode_spec(raw: Dict[str, Any], subtitle_override: Optional[Dict
             species=default_species, outfit=default_outfit, fur=default_fur,
             posture=default_posture, progress_award=default_progress_award,
         )]
+
+    if bad_codes:
+        raise UniformCodeError(
+            "[scout3d-runner] ✗ 有角色嘅 SCOUT 3D 制服碼解唔到（本機唔會自己估）：\n"
+            + "\n".join(f"  · {who}" for who in bad_codes)
+            + "\n  請返 HTML 陣容表貼返完整嘅 S3D1_…（或清空該欄改用快速制服卡）。"
+        )
 
     default_camera = _norm_camera(raw.get("camera") or raw.get("camera_move") or raw.get("default_camera"))
     ep_scene = _norm_scene(raw.get("scene") or raw.get("world") or raw.get("set"))
@@ -3417,7 +3451,11 @@ def run_episode_dict(
 ) -> Path:
     """Render an episode dict end-to-end and return the path to the generated MP4."""
     t_all = time.time()
-    spec = normalize_episode_spec(raw_spec, subtitle_override=subtitle_override)
+    try:
+        spec = normalize_episode_spec(raw_spec, subtitle_override=subtitle_override)
+    except UniformCodeError as exc:
+        print(str(exc))
+        raise SystemExit(2)
     # v3.5：章圖只讀本地（資產已內置）。缺章／壞章即刻停，唔會出一條缺章嘅片。
     try:
         preflight_spec_badges(spec)
