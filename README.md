@@ -470,3 +470,30 @@ python src\scout3d_runner.py --spec spec_x.json      :: JSON 檔；檔入面放 
 `冇壓縮 API 唔會扮 z_`、`長度計會轉檔案模式`）。真實出片：由 HTML 產生嘅 5 角色 payload
 （2,146 字元）直接 `--b64 @cmd.txt` 出 144 幀 720×1280，5 位角色各自著自己嗰套制服 ——
 `preview/v310_five_uniforms_cmd_len.png`。
+
+### 6k. 對齊 SCOUT 3D v1.0 定稿（v3.11）—— 帽、章庫、rig
+
+SCOUT 3D 1.0 最後一輪更新主要係修帽（帽冠、帽章、頭髮穿出）。本 repo 一次過對齊：
+
+| 項目 | 之前 | 而家（v3.11） |
+|---|---|---|
+| 帽冠 | 一片扁橢球／一疊方塊（「帽扁扁」「帽分兩層」） | `Scene3D.add_crown()` 放樣曲面，剖面跟 1.0 `hatShape.js`（beret／cap／bucket／hard／sea） |
+| 帽章 | 用最大半深估算 → 浮空或者被帽身遮住變黑圈 | 貼帽冠**實際**深度 + 0.12 cm，按高度比例擺 |
+| 頭髮 | 帽冠太細，髮腳由帽下面穿出 | 帽冠加闊加高、坐落黑色膠邊上面 |
+| 帽款 | 只有 cap／cubCap／beret／seaCap | 另加 `hardHat`（金邊硬帽） |
+| 章庫 | 只認 `.png` | sync／compile 都支援 1.0 嘅 `.webp`（自動轉 `.png`），549 個章 0 缺圖，27 個已更新 |
+| rig | — | 由 1.0 重新編譯，**5270 個數值 0 差異**（只係副檔名） |
+
+重新同步（SCOUT3D 有新版本時）：
+
+```bat
+git clone --depth 1 https://github.com/playerkousas-rgb/SCOUT3D.git D:\SCOUT3D
+python scripts\sync_scout3d_badges.py --from-dir D:\SCOUT3D\public\badges
+node scripts\compile_scout3d_rig.mjs D:\SCOUT3D assets\scout3d
+python src\check_badge_assets.py
+```
+
+`check_badge_assets.py` 而家會多印一行帽款覆蓋：
+`帽款（SCOUT 3D 1.0）：4 款（beret, cap, cubCap, seaCap）· 帽冠剖面 5 套`。
+
+前後對照：`preview/v311_hats_scout3d_1_0.png`（上：v3.10 扁帽；下：v3.11 真帽冠＋膠邊＋帽章貼帽面）。

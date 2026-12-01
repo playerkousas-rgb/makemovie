@@ -472,6 +472,141 @@ class Scene3D:
         n_grid[hy_idx, hx_idx] = n_w_a[hit_m]
         self._commit_hit(x0, y0, x1, y1, valid_grid, t_grid, n_grid, color, roughness, emissive)
 
+    def add_crown(
+        self,
+        center: np.ndarray,
+        height: float,
+        half_w: float,
+        half_d: float,
+        ts: np.ndarray,
+        half_w_scale: np.ndarray,
+        half_d_scale: np.ndarray,
+        expo: np.ndarray,
+        color: RGBf,
+        rot: Optional[np.ndarray] = None,
+        roughness: float = 0.5,
+        samples: int = 26,
+        emissive: Optional[RGBf] = None,
+    ) -> None:
+        """帽冠：超橢圓剖面嘅迴轉體（放樣曲面），一個 primitive 畫完成個帽身。
+
+        為咩要新 primitive（v3.11，跟 SCOUT3D 1.0 `hatShape.js`）：
+          帽冠係「上窄下闊、中段最闊、頂部收圓」嘅連續曲面。
+          用一疊橢球砌會見到一環環接縫（用戶：似「帽分兩層」）；
+          一個扁橢球又會變「扁碟」。呢個 primitive 直接對剖面做 ray-marching，
+          剪影同 1.0 一樣順滑，冇接縫。
+
+        `ts` / `half_w_scale` / `half_d_scale` / `expo` = 剖面控制點（t, a, b, n），
+        t=0 係帽口，t=1 係帽頂；a/b 係相對 half_w/half_d 嘅比例。
+        """
+        h = float(height)
+        max_r = float(max(half_w, half_d) * 1.12) + 0.05
+        world_mid = center + (rot @ np.array([0.0, h * 0.5, 0.0], dtype=np.float32) if rot is not None else np.array([0.0, h * 0.5, 0.0], dtype=np.float32))
+        bound = math.sqrt(max_r * max_r + (h * 0.5) ** 2) + 0.02
+        bb = self.project_bbox(world_mid, bound)
+        if bb is None:
+            return
+        x0, y0, x1, y1 = bb
+        rd_w = self.rd[y0:y1, x0:x1]
+
+        # → 帽冠本地座標：原點喺帽口中心，+y 向帽頂
+        oc = self.cam_pos - center
+        if rot is not None:
+            ro = rot.T @ oc
+            rd = np.einsum("ij,hwj->hwi", rot.T, rd_w)
+        else:
+            ro = oc
+            rd = rd_w
+
+        # 本地 AABB（圓柱外包盒）快速剔除
+        outer = np.array([max_r, h, max_r], dtype=np.float32)
+        origin = np.array([0.0, h * 0.5, 0.0], dtype=np.float32)
+        inv_d = 1.0 / np.where(np.abs(rd) < 1e-6, 1e-6, rd)
+        t1 = (origin - outer - ro) * inv_d
+        t2 = (origin + outer - ro) * inv_d
+        tmin = np.max(np.minimum(t1, t2), axis=-1)
+        tmax = np.min(np.maximum(t1, t2), axis=-1)
+        mask = (tmax > np.maximum(0.05, tmin)) & (tmax > 0.05)
+        if not np.any(mask):
+            return
+        ys, xs = np.nonzero(mask)
+        rd_a = rd[ys, xs]
+        ro_a = np.broadcast_to(ro, rd_a.shape).astype(np.float32)
+        t_lo = np.maximum(0.05, tmin[ys, xs])
+        t_hi = tmax[ys, xs]
+
+        ts_a = np.asarray(ts, dtype=np.float32)
+        aw_a = np.asarray(half_w_scale, dtype=np.float32)
+        bd_a = np.asarray(half_d_scale, dtype=np.float32)
+        ex_a = np.asarray(expo, dtype=np.float32)
+
+        def f_at(p: np.ndarray) -> np.ndarray:
+            """帽冠隱函數 F(p)（<0 = 喺內部）。p = (..., 3) 本地座標。"""
+            yy = p[..., 1]
+            tn = np.clip(yy / max(h, 1e-6), 0.0, 1.0)
+            aa = np.interp(tn, ts_a, aw_a) * float(half_w)
+            bb2 = np.interp(tn, ts_a, bd_a) * float(half_d)
+            nn = np.interp(tn, ts_a, ex_a)
+            xx = p[..., 0]
+            zz = p[..., 2]
+            rr = np.sqrt(xx * xx + zz * zz) + 1e-7
+            ca = np.clip(np.abs(xx) / rr, 1e-4, 1.0)
+            sa = np.clip(np.abs(zz) / rr, 1e-4, 1.0)
+            r_surf = ((ca / np.maximum(aa, 1e-4)) ** nn + (sa / np.maximum(bb2, 1e-4)) ** nn) ** (-1.0 / nn)
+            f_rad = rr - r_surf
+            return np.maximum(np.maximum(f_rad, yy - h), -yy)
+
+        rd_col = rd_a[:, None, :]  # (M,1,3)
+
+        def pts_at(ro_s: np.ndarray, rd_s: np.ndarray, tt: np.ndarray) -> np.ndarray:
+            return ro_s[:, None, :] + tt[..., None] * rd_s
+
+        K = max(8, int(samples))
+        t_samp = t_lo[:, None] + (t_hi - t_lo)[:, None] * np.linspace(0.0, 1.0, K)[None, :]
+        f_samp = f_at(pts_at(ro_a, rd_col, t_samp))
+        inside = f_samp < 0.0
+        has_hit = np.any(inside, axis=1)
+        if not np.any(has_hit):
+            return
+        first_k = np.argmax(inside, axis=1)
+        hit = has_hit & (first_k > 0)
+        if not np.any(hit):
+            return
+        sel = np.nonzero(hit)[0]
+        k_sel = first_k[sel]
+        ro_s = ro_a[sel]
+        rd_s = rd_col[sel]
+        ta = t_samp[sel, k_sel - 1]
+        tb = t_samp[sel, k_sel]
+        for _ in range(7):  # 二分法收窄
+            tm = 0.5 * (ta + tb)
+            fm = f_at(pts_at(ro_s, rd_s, tm[:, None]))[:, 0]
+            pos = fm >= 0.0
+            ta = np.where(pos, tm, ta)
+            tb = np.where(pos, tb, tm)
+        t_hit = 0.5 * (ta + tb)
+
+        p_hit = ro_s + t_hit[:, None] * rd_s[:, 0, :]
+        eps = 0.02
+        grad = np.zeros_like(p_hit)
+        for ax_i in range(3):
+            d = np.zeros(3, dtype=np.float32)
+            d[ax_i] = eps
+            grad[:, ax_i] = (f_at(p_hit + d) - f_at(p_hit - d)) / (2.0 * eps)
+        grad /= np.maximum(1e-7, np.linalg.norm(grad, axis=-1, keepdims=True))
+        n_w = (grad @ rot.T) if rot is not None else grad
+        n_w /= np.maximum(1e-7, np.linalg.norm(n_w, axis=-1, keepdims=True))
+
+        valid_grid = np.zeros(rd.shape[:2], dtype=bool)
+        t_grid = np.full(rd.shape[:2], 1e9, dtype=np.float32)
+        n_grid = np.zeros_like(rd)
+        hy = ys[sel]
+        hx = xs[sel]
+        valid_grid[hy, hx] = True
+        t_grid[hy, hx] = t_hit.astype(np.float32)
+        n_grid[hy, hx] = n_w.astype(np.float32)
+        self._commit_hit(x0, y0, x1, y1, valid_grid, t_grid, n_grid, color, roughness, emissive)
+
     def add_scout_badge_3d(
         self,
         center: np.ndarray,

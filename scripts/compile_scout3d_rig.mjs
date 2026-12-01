@@ -324,10 +324,17 @@ const neededPngs = new Set([
   '/badges/leader/name_tag_example.png',
 ]);
 
+/* SCOUT3D 1.0 起章圖改咗做 .webp；本 repo 一律存 .png（同步 script 會轉檔），
+   所以 compile 時把 art 名統一寫成 .png，唔好留 .webp 令 runner 要估。 */
+function pngName(file) {
+  return String(file).replace(/\.webp$/i, '.png');
+}
+
 function resolveBadgeFile(rules, p) {
   if (p.art && !p.art.startsWith('dyn:')) {
-    neededPngs.add(p.art);
-    return p.art;
+    const f = pngName(p.art);
+    neededPngs.add(f);
+    return f;
   }
   const badgeDef = rules.badges.find((b) => b.id === p.id);
   if (!badgeDef) return '/badges/world_membership.png';
@@ -347,7 +354,7 @@ function resolveBadgeFile(rules, p) {
     return f;
   }
   const r = resolveArt(badgeDef, DEFAULT_PICKS, DISTRICTS, PATROLS);
-  const f = r?.file || r?.base || badgeDef.art?.file || '/badges/world_membership.png';
+  const f = pngName(r?.file || r?.base || badgeDef.art?.file || '/badges/world_membership.png');
   neededPngs.add(f);
   return f;
 }
@@ -389,7 +396,7 @@ function compilePlacements(rules, L, outfit, state) {
         shape: p.shape,
         w: p.w,
         h: p.h,
-        art: artFile.replace(/^\/badges\//, ''),
+        art: pngName(artFile.replace(/^\/badges\//, '')),
       };
       if (p.mount === 'torso') {
         item.x = p.x;
@@ -478,7 +485,10 @@ for (const rel of neededPngs) {
     fs.copyFileSync(src, dst);
     copied++;
   } else {
-    console.warn('Missing badge PNG:', src);
+    /* 1.0 只出 .webp：本 repo 嘅章庫已經有 .png（由 sync_scout3d_badges.py 轉好），
+       所以呢度唔當錯誤，只提示一次。 */
+    const webp = src.replace(/\.png$/i, '.webp');
+    if (!fs.existsSync(webp)) console.warn('Missing badge art (png/webp):', cleanRel);
   }
 }
 

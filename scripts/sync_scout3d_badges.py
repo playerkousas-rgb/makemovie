@@ -53,15 +53,57 @@ def _clone_sparse(repo: str, subdir: str) -> tuple[Path, str]:
     return tmp / subdir, commit
 
 
+SRC_EXTS = (".png", ".webp")
+
+
+def _norm_rel(path: Path, root: Path) -> str:
+    """SCOUT3D 1.0 起改咗用 `.webp`；本 repo 一律存 `.png`，所以副檔名統一。"""
+    return path.relative_to(root).with_suffix(".png").as_posix()
+
+
+def _rgba_bytes(path: Path) -> bytes:
+    """無論來源係 png 定 webp，都攤平成 RGBA 像素再比較，避免無謂嘅重新編碼 diff。"""
+    from PIL import Image  # noqa: PLC0415
+
+    with Image.open(path) as im:
+        return im.convert("RGBA").tobytes()
+
+
+def _load_sources(src_dir: Path) -> dict[str, Path]:
+    found: dict[str, Path] = {}
+    for p in sorted(src_dir.rglob("*")):
+        if p.suffix.lower() in SRC_EXTS and p.is_file():
+            found[_norm_rel(p, src_dir)] = p
+    return found
+
+
+def _write_png(src: Path, dst: Path) -> None:
+    from PIL import Image  # noqa: PLC0415
+
+    dst.parent.mkdir(parents=True, exist_ok=True)
+    if src.suffix.lower() == ".png":
+        shutil.copy2(src, dst)
+        return
+    with Image.open(src) as im:
+        im.convert("RGBA").save(dst, "PNG", optimize=True)
+
+
 def _sync(src_dir: Path, *, check_only: bool) -> int:
-    src_files = {p.relative_to(src_dir).as_posix(): p for p in src_dir.rglob("*.png")}
+    src_files = _load_sources(src_dir)
     added: list[str] = []
     updated: list[str] = []
     for rel, path in sorted(src_files.items()):
         dst = B.BADGE_DIR / rel
         if not dst.exists():
             added.append(rel)
-        elif dst.stat().st_size != path.stat().st_size or B._sha256(dst) != B._sha256(path):
+            continue
+        # 來源可能係 webp：用像素比較（同尺寸同像素＝唔使更新）
+        try:
+            if path.stat().st_size == dst.stat().st_size and B._sha256(dst) == B._sha256(path):
+                continue
+            if _rgba_bytes(path) != _rgba_bytes(dst):
+                updated.append(rel)
+        except Exception:
             updated.append(rel)
 
     local_only = sorted(
@@ -90,8 +132,7 @@ def _sync(src_dir: Path, *, check_only: bool) -> int:
     for rel, path in sorted(src_files.items()):
         dst = B.BADGE_DIR / rel
         if rel in added or rel in updated:
-            dst.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copy2(path, dst)
+            _write_png(path, dst)
     return 0
 
 
