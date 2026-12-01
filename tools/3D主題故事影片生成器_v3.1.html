@@ -4,11 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="copyright" content="© SCOUT SYSTEM">
-<meta name="app-version" content="v3.10.0">
+<meta name="app-version" content="v3.11.0">
 <meta name="robots" content="noindex">
-<title>3D 主題故事影片生成器 v3.10.0 — © SCOUT SYSTEM</title>
+<title>3D 主題故事影片生成器 v3.11.0 — © SCOUT SYSTEM</title>
 <!--
-  3D 主題故事影片生成器 v3.10.0 · © SCOUT SYSTEM
+  3D 主題故事影片生成器 v3.11.0 · © SCOUT SYSTEM
   純前端 · 直呼 Gemini API（支援 Gemini Canvas 自動攔截） · 唔經任何後端
 
   v3.1 升級重點（場景真正自由：AI 用基本形狀自己砌，冇清單）：
@@ -33,6 +33,17 @@
        唔會再夾硬插入舊 preset 道具。
     6. 【構圖規則】AI prompt 加入三層景深、地平線壓低、頭頂留白、主色 ≤3 等規則，
        再加「畀一塊 ≥3×3 嘅地面 box」提示，畫面自然整齊。
+
+  v3.11 升級重點（對齊 SCOUT 3D v1.0 定稿）：
+    1. 【帽真係帽】本機 3D 引擎新增「帽冠放樣曲面」（`Scene3D.add_crown`）：帽冠由
+       一片扁碟變返真正帽形（貝雷帽／漁夫帽／鴨舌帽／白頂海帽／金邊硬帽），
+       剖面直接跟 SCOUT 3D 1.0 `hatShape.js`，剪影順滑冇接縫。
+    2. 【帽章唔再浮／唔再黑】帽章貼帽冠實際深度 + 0.12 cm，按帽冠高度比例擺放，
+       唔會浮空、唔會被帽身遮住變黑圈。
+    3. 【頭髮唔再穿出】帽冠夠闊夠高、坐落膠邊上面（貝雷帽有黑色膠邊），
+       完全蓋住髮際。
+    4. 【章庫對齊 1.0】SCOUT3D 1.0 改咗用 .webp；同步 script 同 rig 編譯器都支援，
+       549 個章全部對得上（0 缺圖），27 個章圖已更新，rig 數值 0 差異。
 
   v3.10 升級重點（唔會再「輸入資料太長」）：
     1. 【制服以物件入 spec】唔再塞 S3D1_ base64 字串：5 位角色嘅指令由 7,450 字元
@@ -368,7 +379,7 @@ main{max-width:1400px;margin:0 auto;padding:22px;display:grid;grid-template-colu
         </div>
       </div>
     </details>
-    <span class="ver" id="ver">v3.10.0</span>
+    <span class="ver" id="ver">v3.11.0</span>
   </div>
 </header>
 
@@ -759,8 +770,8 @@ main{max-width:1400px;margin:0 auto;padding:22px;display:grid;grid-template-colu
 /* ══════════════════════════════════════════════════════════════════
    基本設定（對齊 IG貼文生成器 v1.4.0 Canvas 自動攔截機制）
    ══════════════════════════════════════════════════════════════════ */
-const VERSION = 'v3.10.0';
-const APP_VERSION = 'v3.10.0';
+const VERSION = 'v3.11.0';
+const APP_VERSION = 'v3.11.0';
 const apiKey  = "";   /* 【唔好改】Gemini Canvas 環境會透過 fetch 攔截自動注入 */
 let   userKey = "";
 

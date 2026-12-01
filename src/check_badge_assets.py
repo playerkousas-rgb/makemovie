@@ -97,6 +97,32 @@ _REFERENCE_NAMES = (
 _REFERENCE_CACHE: list = []
 
 
+def _check_hats() -> tuple[list[str], str]:
+    """每款 SCOUT 3D 1.0 帽（cap／cubCap／beret／seaCap／hardHat）本機都要畫得出。"""
+    problems: list[str] = []
+    try:
+        import scout3d_characters as C  # noqa: PLC0415
+
+        rig = C._get_rig_data()
+        kinds = sorted(
+            {
+                str((sec.get("variant") or {}).get("hat") or "")
+                for sec in (rig.get("sections") or {}).values()
+            }
+            - {""}
+        )
+        supported = {"cap", "cubCap", "beret", "seaCap", "hardHat", "hard"}
+        missing = [k for k in kinds if k not in supported]
+        for k in missing:
+            problems.append(f"帽款 {k} 未有實作（會變光頭）")
+        crown_kinds = sorted(C._HAT_CROWNS)
+        if not crown_kinds:
+            problems.append("帽冠剖面表 _HAT_CROWNS 係空")
+        return problems, f"{len(kinds)} 款（{', '.join(kinds)}）· 帽冠剖面 {len(crown_kinds)} 套"
+    except Exception as exc:  # pragma: no cover
+        return [f"帽款檢查失敗：{exc}"], "檢查失敗"
+
+
 def _check_reference_names() -> list:
     import scout3d_characters as C
 
@@ -147,6 +173,12 @@ def main(argv: list[str] | None = None) -> int:
     problems.extend(_check_reference_names())
     if not args.quiet:
         print(f"[check-badge-assets] 角色參考章圖名（舊碼／.webp／改資料夾）解析：{_reference_summary()}")
+
+    # v3.11：SCOUT 3D 1.0 嘅帽款，本機每款都要有實作（唔可以靜靜雞變光頭）
+    hat_problems, hat_line = _check_hats()
+    problems.extend(hat_problems)
+    if not args.quiet:
+        print(f"[check-badge-assets] 帽款（SCOUT 3D 1.0）：{hat_line}")
 
     spec = None
     if args.spec:

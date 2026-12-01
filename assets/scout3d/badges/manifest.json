@@ -14,20 +14,20 @@
    "sha256": "c29c3cea5071a0e9fcd98d0de1c54fc93e6d2008fe77c1f2d916f8d4f9d1f3e6"
   },
   "awards/anniv110Special.png": {
-   "bytes": 4145,
-   "sha256": "95a060bd166be344d21d8992ac644c8b2dccde072f6afebcd2bd325f86ada62b"
+   "bytes": 11982,
+   "sha256": "cbe72a918d7d32034862ab1c61d9e099a75bd22a0b569e6122fd206ddb42c187"
   },
   "awards/bronzeWolf.png": {
    "bytes": 20032,
    "sha256": "91d66a8c6474c1c6927aa01208f27d6509b49120ba949fede6455baa52d3f52a"
   },
   "awards/centenaryBronze.png": {
-   "bytes": 24159,
-   "sha256": "6cb2378732a7607f84c2762b8cf4ea0c0b838df0a71a571d467b08466248e7df"
+   "bytes": 24628,
+   "sha256": "9fd578eed71310bec3060bff9a96f40371dfcb24cf4d3d2441b784ec3988ca0b"
   },
   "awards/centenarySilver.png": {
-   "bytes": 22054,
-   "sha256": "6b547a7f42407f3d4de3baa49ebf3d89d982524e032ec0a788e5a37b3edcad36"
+   "bytes": 22438,
+   "sha256": "f2d49824c68b37e6b968f1923158165af9de89302893a4eee1c6578e16b4e850"
   },
   "awards/diamondJubilee.png": {
    "bytes": 3952,
@@ -38,12 +38,12 @@
    "sha256": "5fb6dc1b278b502af0c461d33ea34e418c92d6e88b16f312b0c4d34d42e8cdd1"
   },
   "awards/dragonGold.png": {
-   "bytes": 4292,
-   "sha256": "37dadb16be91f3cbf100dcba82aeb6916662043387780fb26ded2175402300c3"
+   "bytes": 9540,
+   "sha256": "5ca5e1b8216f9f27c9ac38e21d11d1c60e810dc870d192960dd34aa7e191787e"
   },
   "awards/dragonGreen.png": {
-   "bytes": 4462,
-   "sha256": "6ee615414d55822e0f786c703e6f9dca886d28a64bf528bf77696067dc0e665a"
+   "bytes": 10416,
+   "sha256": "f0ae4c650253ec88e0280e727e1bc5f03eba50bb7e4a94ccb8f55bd9871eb158"
   },
   "awards/dragonSilver.png": {
    "bytes": 5902,
@@ -70,28 +70,28 @@
    "sha256": "37eb64f4ccd2906ca72aa94fd137da82af93bed2d3c353b9d45144a62b067263"
   },
   "awards/lanyard_commendation.png": {
-   "bytes": 15535,
-   "sha256": "c7294b9094c24412913bd4d0a211d9c892ee448cd7f10db2b67f9b3b1e6b2f5f"
+   "bytes": 6868,
+   "sha256": "f3c15b24a43b570eeaa56c484c14af5ddcbe690b8c9ba8a39275bbf452c15343"
   },
   "awards/lanyard_high_commendation.png": {
-   "bytes": 13216,
-   "sha256": "0cc0d333d848d3845192f509524da66514064819c7df35a840f893f609b33124"
+   "bytes": 5416,
+   "sha256": "180f9f6d2c266e7a386b03c8a65f515dd59131d828096d165bd32279149bb9ec"
   },
   "awards/lanyard_model_scout.png": {
    "bytes": 26783,
    "sha256": "b7d05e8a7d91bc6ee6399d23a3984c331a76c4fbb338a5fdba964afc0821b2f8"
   },
   "awards/lionBronze.png": {
-   "bytes": 6834,
-   "sha256": "fbeaadf3d48b2ed1007df2ba6cccae8bbb9c547acc81c67327c5accf7e1390a5"
+   "bytes": 16031,
+   "sha256": "8e26b2f698b0d4c8e75406979860bd5d68b95d58a52d6f58296df32875ed8289"
   },
   "awards/lionGold.png": {
-   "bytes": 5205,
-   "sha256": "d8564bbb18fa3e69ecddaf3cbb1a88c65b6a66e5d093a0a46a2bc93487c262d4"
+   "bytes": 11839,
+   "sha256": "e678296667e02744374387e56cdd8fa13445c7acd06074e733a2025275c1683a"
   },
   "awards/lionSilver.png": {
-   "bytes": 6914,
-   "sha256": "bc94741facbce2607e444da8b1fd13fa1f448055e19cd75da429ce01bd81e913"
+   "bytes": 15413,
+   "sha256": "2d53a31e0e29a9ea21d892b1e7846742ba6560f5091ac0153250023daabb4a7e"
   },
   "awards/longService.png": {
    "bytes": 3511,
@@ -154,24 +154,24 @@
    "sha256": "86fcb923e10e1d014351b6713c60061315b9813da078074f505e7d3db33bf2c8"
   },
   "awards/serviceBar2.png": {
-   "bytes": 30509,
-   "sha256": "0a611bf20b9be1a89f25dba025fe27b919b0ba824324ba39a7eda639c71ec3f2"
+   "bytes": 30484,
+   "sha256": "a89c628c9b70c2c815a7eeeb0f21b33b2840764bfb4ece38f8af1f3f3df76cb8"
   },
   "awards/serviceBar3.png": {
    "bytes": 45636,
    "sha256": "d8df6d20abf356126c8867e906c846b16bda01cdb645ed1e04d0726fa3b5bc24"
   },
   "awards/serviceBar4.png": {
-   "bytes": 65201,
-   "sha256": "e0c55ea8b1f0ec8224962a9171430d7014bb1cdba192b71aa0359cbd4c3d4e1c"
+   "bytes": 65193,
+   "sha256": "52ea51fb2c15c0a6c27e94132dc7b85b5e09cc5e5799352d61200fff11128131"
   },
   "awards/shaAdult.png": {
-   "bytes": 32111,
-   "sha256": "18bbe4e61684db3d25c7901458851f701cc581765a1df5c0af78cb7ca40808a6"
+   "bytes": 32427,
+   "sha256": "c2a99ef5bbc7878ecc89fe2b94c8bdaa1659cad27e682f1941a37ed88047848e"
   },
   "awards/shaYouth.png": {
-   "bytes": 32590,
-   "sha256": "62a7f7e50fa85674f8acd3f47ace1953e10f4f2c973e4e500578ecd80cbb0a03"
+   "bytes": 32807,
+   "sha256": "88ac0fad0a829f6e5dd79de92f1e835e6e4761c7b46580eb76b8b34367562750"
   },
   "awards/sp100Gold1.png": {
    "bytes": 3077,
@@ -762,8 +762,8 @@
    "sha256": "32468536371d059c7776b033a801a50cfe7a4fec26f6221f6624a2e835bb8b83"
   },
   "extra/bp_award.png": {
-   "bytes": 12834,
-   "sha256": "a8b50fb1c2642afbbed65dc2a0e972156144a5221f879587dec8490f47b5390b"
+   "bytes": 36684,
+   "sha256": "da6f4d1d24e700b2b31b81baf9802a04f9fcfd161baeda73a6d7f5bb3c7e6ce6"
   },
   "extra/catholic1.png": {
    "bytes": 10500,
@@ -898,8 +898,8 @@
    "sha256": "1812e8c870f0258c1391d52ca7a458a7708b62ac4e52f1ddea77b3ee5ac62087"
   },
   "extra/rover_award.png": {
-   "bytes": 11687,
-   "sha256": "8881cfbb846dcf84f6d37fd6e7554e0a8b8f66f8c1d45888b9ea4ef34b459148"
+   "bytes": 32544,
+   "sha256": "af6e51ade7f3183b37b91d5a714f0f677a222d6e199ef9dcb744870c1ddef6c6"
   },
   "extra/rover_community.png": {
    "bytes": 12096,
@@ -1034,8 +1034,8 @@
    "sha256": "f8f1a6803b303e5dfac1d925ac73e61a38d85210cbd7f7acdd66a8357b3e7ba2"
   },
   "extra/stage_exploration.png": {
-   "bytes": 47633,
-   "sha256": "7adeec2034e5afa176c437e376107fed6b566e78a81b0afb9e871a888af4fabc"
+   "bytes": 47609,
+   "sha256": "4afb98f1ae32813aa698057959d8651173291251181d8dbf0c6909c2a9c0aa15"
   },
   "extra/stage_project.png": {
    "bytes": 45974,
@@ -1043,19 +1043,19 @@
   },
   "extra/stage_service.png": {
    "bytes": 50542,
-   "sha256": "40079362b534d944aa7c6a8be3331c3e9bbb7483f19dc3b30778779be44da25e"
+   "sha256": "87af10035edc34dd085f2cad590ac8151efe0690f2afb578fdc8bdf670514b2e"
   },
   "extra/stage_skills.png": {
    "bytes": 45421,
    "sha256": "c777e2d247df8dc230b88ab7175e08865977c3444441a5b72f7f552d24ba6514"
   },
   "extra/venture_award.png": {
-   "bytes": 56161,
-   "sha256": "bf69c1dddfd6897677aa55777218e6caa6857b3893ca074b47c7f8520c61c315"
+   "bytes": 55995,
+   "sha256": "55d25fe5b8bb450d9f2c2a2054012557dab04ec87c9eceef76e916c95b87d928"
   },
   "extra/venture_community.png": {
-   "bytes": 43757,
-   "sha256": "0f570c4ec645f396b294bcd02fcfd4523a6fc0fe9d1e3bdd30edea1c25b51a51"
+   "bytes": 41285,
+   "sha256": "c9d522b8a6df6de540e2b4e1cba18ce93ecdebfd5522b18c894381a15b3157e5"
   },
   "extra/venture_first_aid.png": {
    "bytes": 42841,
@@ -1066,8 +1066,8 @@
    "sha256": "426f2fe3c82837aba1b54628cb1b79c2269feb1f8d5b5f896fa38d44e1c65f05"
   },
   "extra/venture_religious.png": {
-   "bytes": 45445,
-   "sha256": "2b453b5764d8fb8cb8074b6a7c04f3d13faf109ed2468908e98136433fda1d0a"
+   "bytes": 45433,
+   "sha256": "901772c73b04ab5705c657e247f0c424f605e3f4dea5b0ed10418fca40662335"
   },
   "extra/world_scout.png": {
    "bytes": 12667,
@@ -1234,8 +1234,8 @@
    "sha256": "8bb4347639a0749ee56b418300aa0aea0ca5596b391282a66caed2d01e8b95a3"
   },
   "leader/lapel_fleur.png": {
-   "bytes": 681,
-   "sha256": "4efa460182417ff22a240588a0c61bfa362262b3438006bdcdc7d52e1602a162"
+   "bytes": 1239,
+   "sha256": "d251b262e7e0711d9c0a81a3c6c2b51a6f1bd0b0cc1bb07c72dc53713d740567"
   },
   "leader/mess_cap_badge.png": {
    "bytes": 4071,
@@ -1370,8 +1370,8 @@
    "sha256": "f0a040ab4cd5296dcd580b5f6513a1885a2ee77cf742ad4d52e703711b36417b"
   },
   "leader/mourning_band.png": {
-   "bytes": 8834,
-   "sha256": "ba608562f39cab4389d5de8065c0443f1d3dbd023544336981a2e573cc97b8a1"
+   "bytes": 7722,
+   "sha256": "216886332efb55bd419fd0844a7807888aa1cd2220b6eb22004b760374c10f87"
   },
   "leader/name_tag_example.png": {
    "bytes": 5985,
@@ -1382,8 +1382,8 @@
    "sha256": "98a07e9f06c0c7f2124c390f01fc8700e3f98cc6a3ee2feebd2732928f2ebac8"
   },
   "leader/sea_leader_cap_badge.png": {
-   "bytes": 8721,
-   "sha256": "f2839b5065d0d9cd52d508edc777fbd3a23ffdb47ebb5d21befee1c5d29b09fe"
+   "bytes": 26091,
+   "sha256": "737a80d2f8013699af02b2e3405bea8d94c58dd3fbe354bc3ae078fc602c509d"
   },
   "meritorious_base_blue.png": {
    "bytes": 7148,
@@ -1750,12 +1750,12 @@
    "sha256": "6c5db40c907dd0c6a1ab85e8503396949d7018e563883b2117d874cb0280c5ea"
   },
   "rover_epaulette.png": {
-   "bytes": 7936,
-   "sha256": "3ade74c5108086f19ab321c7ea143b43192948c951f6dcd43998eaf292131afc"
+   "bytes": 21773,
+   "sha256": "d8e0a30f3d4e5d367060953ccc745b7be13be2dda3303faa68d0234a51fcd818"
   },
   "scout_cap_badge.png": {
-   "bytes": 7807,
-   "sha256": "08054d8ecb5e1ea546a3caa2a1e462943a864a20172edbaaa9056a6446c43c24"
+   "bytes": 26636,
+   "sha256": "76ef50803698614f92b46a361ee9c1e40a6ad6a55a85b08903823e9891934111"
   },
   "scout_prof/instructor_angler.png": {
    "bytes": 2177,
@@ -2210,8 +2210,8 @@
    "sha256": "27912cddc604d914bbbbf769453bca2ba9af619bb59edc274046b3b8a0db686d"
   },
   "venture_sea_cap_badge.png": {
-   "bytes": 13622,
-   "sha256": "4ac59aff969e9d3249def0ceaa42da97be8213f3bd118f0b526ac6a4b30402fc"
+   "bytes": 37896,
+   "sha256": "60f249571a5b68d2eb25b99165932a8e7c5a9391284d29ab8dbbe452b23a83af"
   },
   "world_membership.png": {
    "bytes": 10880,
