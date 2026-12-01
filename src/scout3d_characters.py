@@ -23,6 +23,7 @@ from typing import Any, Dict, List, Optional, Sequence, Tuple, Union
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 
+from scout3d_hats import crown_front_at, crown_geometry, crown_top_at, skull_at
 from engine3d import RGBf, Scene3D, hex_rgb01, normalize, rot_x, rot_y, rot_z, v3
 from scout3d_badges import BadgeAssetError
 
@@ -667,125 +668,57 @@ def _slot_progress(slot_key: str, slot_id: str, badge_progress: Optional[Dict[st
     return 1.0
 
 
-_HAT_CROWNS: Dict[str, List[Tuple[float, float, float, float]]] = {
-    # 直接抄 SCOUT3D v1.0 `src/three/hatShape.js` 嘅 CROWNS（t, 半闊比例 a, 半厚比例 b, 超橢圓指數 n）。
-    # 帽冠係「曲面放樣」，唔係一個扁波 — 呢個就係 1.0 修好嘅「帽扁扁」問題。
-    "beret": [
-        (0.00, 1.000, 1.000, 2.30),
-        (0.18, 1.055, 1.060, 2.20),
-        (0.42, 1.075, 1.090, 2.15),
-        (0.68, 1.040, 1.050, 2.20),
-        (0.88, 0.920, 0.920, 2.35),
-        (1.00, 0.620, 0.620, 2.50),
-    ],
-    "cap": [
-        (0.00, 0.940, 0.940, 2.50),
-        (0.15, 1.000, 1.000, 2.35),
-        (0.40, 1.020, 1.020, 2.30),
-        (0.62, 0.960, 0.960, 2.35),
-        (0.82, 0.820, 0.820, 2.40),
-        (1.00, 0.550, 0.550, 2.45),
-    ],
-    "bucket": [
-        (0.00, 1.000, 1.000, 2.20),
-        (0.35, 1.020, 1.020, 2.15),
-        (0.70, 1.000, 1.000, 2.20),
-        (0.90, 0.900, 0.900, 2.30),
-        (1.00, 0.620, 0.620, 2.40),
-    ],
-    "hard": [
-        (0.00, 1.000, 1.000, 2.50),
-        (0.55, 1.010, 1.010, 2.45),
-        (0.88, 1.000, 1.000, 2.50),
-        (1.00, 0.940, 0.940, 2.60),
-    ],
-    "sea": [
-        (0.00, 1.000, 1.000, 2.40),
-        (0.60, 1.020, 1.020, 2.40),
-        (0.95, 1.040, 1.040, 2.45),
-        (1.00, 1.000, 1.000, 2.50),
-    ],
+# ---------------------------------------------------------------------------
+# 帽 —— 100% 跟 SCOUT 3D v1.0 `src/three/Blocky.jsx`
+# ---------------------------------------------------------------------------
+# 用戶：「全跟 SCOUT 3D，否則對唔上模板」。
+# 所以呢度**唔再自己調數**：每個帽款嘅尺寸、位置、角度、帽章位置，逐句對應 1.0：
+#   `Hat`（小童軍藍帽）、`CubHat`（幼童軍男／女）、`ScoutBeret`（貝雷帽）、
+#   `HardHat`（金邊硬帽）、`SeaCap`（海童軍白頂帽）。
+# 幾何由 `src/scout3d_hats.py`（`hatShape.js` 直譯：帽冠剖面、帽簷、頭骨、帽頂查詢）計；
+# 擺位常數喺 `HAT_V10_CONSTANTS`；`scripts/check_scout3d_hat_parity.py` 逐點驗。
+HAT_V10_CONSTANTS: Dict[str, Tuple[float, ...]] = {
+    # 1.0 `const crown = girl ? [h.w + 4.4, 8.5, h.d + 4.4] : [h.w + 3.6, 7.5, h.d + 3.6]`
+    "cubCrown": (4.4, 8.5, 4.4, 3.6, 7.5, 3.6),
+    # 1.0 `const brim = girl ? [h.w + 7, 0.7, h.d + 7] : [h.w - 2, 0.7, 8]`
+    "cubBrim": (7.0, 0.7, 7.0, 2.0, 0.7, 8.0),
+    # 1.0 `const crown = [h.w + 4.2, 9.5, h.d + 3.4]`（貝雷帽）
+    "beretCrown": (4.2, 9.5, 3.4),
+    # 1.0 `const band = [((lo.a + hi.a) / 2) * 2.0 * 1.02, 2.2, ((lo.b + hi.b) / 2) * 2.0 * 1.02]`
+    "beretBand": (2.0, 1.02, 2.2, 2.0, 1.02),
+    # 1.0 `const bandH = 3.6; const bandY = browY + 2 + bandH / 2;`
+    "seaBand": (3.6, 2.0),
+    # 1.0 `const wall = [h.w + 1.4, 1.6, h.d + 1.4]`
+    "seaWall": (1.4, 1.6, 1.4),
+    # 1.0 `const top = [h.w + 5, 1.4, h.d + 5]`
+    "seaTop": (5.0, 1.4, 5.0),
+    # 1.0 `const size = useMemo(() => [h.w + 1.2, 9.5, h.d + 1.2], [h])`
+    "hardHat": (1.2, 9.5, 1.2),
+    # 1.0 `const browY = headTop - 7.5;`
+    "headBrow": (7.5,),
+    # 1.0 `const base = headTop - 4; // 帽口喺額頭上面`
+    "hatBase": (4.0,),
+    # 1.0 `const BADGE_CENTER_AT_CROWN = 0.3;`
+    "badgeCenter": (0.3,),
+    # 1.0 `const CAP_BADGE_H = 2.6;`
+    "badgeHeight": (2.6,),
 }
 
+_RAD = math.pi / 180.0
 
-def _crown_profile(kind: str, t: float) -> Tuple[float, float]:
-    """帽冠剖面（Catmull-Rom 插值，C1 連續 → 曲面順滑，唔會有「分兩層」摺邊）。"""
-    P = _HAT_CROWNS.get(kind) or _HAT_CROWNS["cap"]
-    tt = max(0.0, min(1.0, float(t)))
-    i = 1
-    while i < len(P) - 1 and tt > P[i][0]:
-        i += 1
-    p0 = P[max(0, i - 2)]
-    p1 = P[i - 1]
-    p2 = P[i]
-    p3 = P[min(len(P) - 1, i + 1)]
-    span = (p2[0] - p1[0]) or 1.0
-    f = (tt - p1[0]) / span
-
-    def cr(k: int) -> float:
-        a0, a1, a2, a3 = p0[k], p1[k], p2[k], p3[k]
-        return 0.5 * (
-            2.0 * a1
-            + (-a0 + a2) * f
-            + (2.0 * a0 - 5.0 * a1 + 4.0 * a2 - a3) * f * f
-            + (-a0 + 3.0 * a1 - 3.0 * a2 + a3) * f * f * f
-        )
-
-    return cr(1), cr(2)
+# 本機「防夾」餘量（cm）：1.0 個頭係方圓盒，本機係橢球，帽嘅內圈（膠邊）同頭皮
+# 喺剪影位會幾乎重合 → 出現一閃一閃嘅斑點。加 0.35 cm 之後兩個曲面分開，閃斑消失，
+# 帽嘅尺寸／位置公式仍然係 1.0 嗰套（`scripts/check_scout3d_hat_parity.py` 有驗）。
+HAT_ANTICLIP_CM = 0.35
 
 
-_CROWN_SAMPLES = 25
-
-
-def _draw_crown(
-    sc: Scene3D,
-    W,
-    R: np.ndarray,
-    S_cm,
-    cx: float,
-    cz: float,
-    base_y: float,
-    size: Tuple[float, float, float],
-    kind: str,
-    color: RGBf,
-    roughness: float = 0.50,
-) -> None:
-    """帽冠：一個連續放樣曲面（`Scene3D.add_crown`），同 SCOUT3D 1.0 一樣順滑。
-
-    v3.11：以前用一個扁橢球（「帽扁扁」）或者一疊方塊（「帽分兩層」）。而家用
-    `hatShape.js` 嘅剖面做 ray-marching，冇接縫、有真正帽形。
-    """
-    w, h, d = float(size[0]), float(size[1]), float(size[2])
-    ts = []
-    aw = []
-    bd = []
-    ex = []
-    for i in range(_CROWN_SAMPLES):
-        t = i / (_CROWN_SAMPLES - 1)
-        a, b = _crown_profile(kind, t)
-        ts.append(t)
-        aw.append(a)
-        bd.append(b)
-        ex.append(2.35)
-    sc.add_crown(
-        W(cx, base_y, cz),
-        S_cm(h),
-        S_cm(w * 0.5),
-        S_cm(d * 0.5),
-        np.asarray(ts, dtype=np.float32),
-        np.asarray(aw, dtype=np.float32),
-        np.asarray(bd, dtype=np.float32),
-        np.asarray(ex, dtype=np.float32),
-        color,
-        rot=R,
-        roughness=roughness,
-    )
-
-
-def _crown_front(size: Tuple[float, float, float], kind: str, t: float) -> float:
-    """帽冠喺高度比例 t 嘅前後半深（cm）—— 帽章就貼住呢個面，唔會浮空或者被帽身遮住。"""
-    _a, b = _crown_profile(kind, t)
-    return float(size[2]) * 0.5 * b
+def _badge_aspect(tex: np.ndarray) -> float:
+    """帽章圖闊高比（1.0 `RankCapBadge` 用圖嘅比例計高度）。"""
+    try:
+        h, w = float(tex.shape[0]), float(tex.shape[1])
+        return h / w if w else 1.74
+    except Exception:
+        return 1.74
 
 
 def _draw_headwear(
@@ -801,213 +734,302 @@ def _draw_headwear(
     is_girl: bool = False,
     parent_rot: Optional[np.ndarray] = None,
 ) -> None:
-    """戴 SCOUT3D v1.0 帽（`cap` / `cubCap` / `beret` / `seaCap`）。
+    """戴 SCOUT 3D v1.0 帽（`cap` / `cubCap` / `beret` / `seaCap` / `hardHat`）。
 
-    v3.11：跟足 SCOUT3D 1.0 修好嘅帽：
-      ① 帽冠係曲面（剖面放樣），唔再係一片扁碟；
-      ② 帽冠夠闊夠高，完全蓋住髮腳（以前「頭髮由帽下面穿出嚟」）；
-      ③ 帽章貼喺帽冠**實際**深度 + 0.12 cm（唔會變黑圈、唔會浮空）；
-      ④ 貝雷帽有黑色膠邊、帽頂圓鈕，同 1.0 一樣向一邊側。
+    全部數值、角度、帽章位置都照 1.0 `Blocky.jsx`；帽冠曲面照 `hatShape.js`。
+    兩種畫風（波波／方塊）用同一套帽 —— 同 1.0 一樣，帽唔會因為畫風而變形。
     """
     hat_type = variant.get("hat")
     if not hat_type or hat_type is True:
         return
     hat_col = hex_rgb01(variant.get("hatColor") or "#1F4A2C")
     cap_tex = _get_badge_rgba(variant.get("capBadge") or "")
+    C = HAT_V10_CONSTANTS
 
-    top_y = head["y"] + head["h"]
-    hw = head["w"] * 0.5
-    hd = head["d"] * 0.5
-    hz = head["z"]
-    hw_full = head["w"]
-    hd_full = head["d"]
-    # SCOUT3D：眉毛離頭頂 7.5 cm（pixels.js headFaces）
-    brow_y = top_y - 7.5
+    hw_full = float(head["w"])
+    hd_full = float(head["d"])
+    hz = float(head["z"])
+    head_top = float(head["y"]) + float(head["h"])
+    brow_y = head_top - C["headBrow"][0]  # 1.0：眉離頭頂 7.5 cm
     band_col = hex_rgb01("#20242A")
 
-    if hat_type == "beret":
-        # ── 童軍／深資／領袖 深色貝雷帽（手冊 P.30／P.98–99）──
-        # 1.0：膠邊底離眉 2 cm、膠邊高 2.2 cm；帽冠底 = 眉上面 0.6 cm（蓋住髮際）
-        band_h = 2.0
-        band_bottom = brow_y + 1.2
-        band_size = (hw_full * 1.02, band_h, hd_full * 1.02)
-        _draw_crown(sc, W, R, S_cm, -0.4, hz, band_bottom,
-                    band_size, "hard", band_col, roughness=0.42)
-        # 帽身坐落黑色膠邊上面，膠邊露一條喺帽簷下面（同 1.0 一樣）
-        crown_size = (hw_full + 4.2, 9.0, hd_full + 3.4)
-        crown_bottom = band_bottom + band_h * 0.55
-        crown_rot = R @ rot_z(8.0)
-        _draw_crown(sc, W, crown_rot, S_cm, -2.0, hz - 0.5, crown_bottom,
-                    crown_size, "beret", hat_col, roughness=0.52)
-        # 帽頂圓鈕（1.0：直徑 1.1 cm 嘅圓頂，唔再係方塊）
-        knob_y = crown_bottom + crown_size[1] * 0.94
-        sc.add_ellipsoid(
-            W(-2.0 + 1.3, knob_y, hz - 0.5),
-            (S_cm(0.55), S_cm(0.30), S_cm(0.55)),
-            hat_col,
-            rot=R,
-            roughness=0.55,
+    def crown(size_cm, kind, squish, cx, cy, cz, rot_local=None, colour=hat_col, rough=0.50):
+        M = R if rot_local is None else (R @ rot_local)
+        sc.add_crown_loft(
+            W(cx, cy, cz),
+            (S_cm(size_cm[0]), S_cm(size_cm[1]), S_cm(size_cm[2])),
+            kind=kind,
+            squish=squish,
+            color=colour,
+            rot=M,
+            roughness=rough,
         )
-        # 帽章：底邊離膠邊頂 1.0 cm，貼帽冠實際深度 + 0.12 cm
-        badge_w, badge_h = 3.4, 3.4
-        badge_bottom = band_bottom + band_h + 1.0
-        badge_cy = badge_bottom + badge_h * 0.5
-        t_badge = max(0.0, min(1.0, (badge_cy - crown_bottom) / crown_size[1]))
-        z_front = hz - 0.5 + _crown_front(crown_size, "beret", t_badge) + 0.12
+
+    def brim(size_cm, cx, cy, cz, rot_local=None, colour=hat_col, rough=0.46):
+        M = R if rot_local is None else (R @ rot_local)
+        sc.add_superellipse_slab(
+            W(cx, cy, cz),
+            (S_cm(size_cm[0]), S_cm(size_cm[1]), S_cm(size_cm[2])),
+            color=colour,
+            rot=M,
+            roughness=rough,
+        )
+
+    def box(size_cm, cx, cy, cz, rot_local=None, colour=hat_col, rough=0.5, bevel=0.30):
+        M = R if rot_local is None else (R @ rot_local)
+        sc.add_rounded_box(
+            W(cx, cy, cz),
+            (S_cm(size_cm[0] * 0.5), S_cm(size_cm[1] * 0.5), S_cm(size_cm[2] * 0.5)),
+            S_cm(min(bevel, min(size_cm) * 0.30)),
+            colour,
+            rot=M,
+            roughness=rough,
+        )
+
+    def badge_plane(cx, cy, cz, w_cm, h_cm, rot_local=None, tex=None, shape="rect"):
+        """帽章：`cy` 係章嘅**中心**（1.0 `RankCapBadge` 嘅 position 係底邊，呢度已換算）。"""
+        M = R if rot_local is None else (R @ rot_local)
+        nrm = M @ np.array([0.0, 0.0, 1.0], dtype=np.float32)
+        u_ax = M @ np.array([1.0, 0.0, 0.0], dtype=np.float32)
+        v_ax = M @ np.array([0.0, 1.0, 0.0], dtype=np.float32)
+        sc.add_textured_patch_3d(
+            WV(np.array([cx, cy, cz], dtype=np.float32) * 1.0),
+            nrm,
+            u_ax,
+            v_ax,
+            S_cm(w_cm),
+            S_cm(h_cm),
+            tex,
+            shape=shape,
+            lift=S_cm(0.10),
+        )
+
+    # =====================================================================
+    # 1) 小童軍藍帽（1.0 `Hat`）—— 帽冠 + 帽舌 + 帽頂鈕
+    # =====================================================================
+    if hat_type in ("cap", "bucket"):
+        base = head_top - C["hatBase"][0]
+        is_bucket = hat_type == "bucket"
+        crown_size = [hw_full + 1.6, 8.6, hd_full + 1.6] if is_bucket else [hw_full + 1.2, 8.0, hd_full + 1.2]
+        brim_size = [hw_full + 9.0, 0.7, hd_full + 9.0] if is_bucket else [hw_full - 2.0, 0.7, 9.0]
+        crown(
+            crown_size,
+            "bucket" if is_bucket else "cap",
+            0.0,
+            0.0,
+            base - 0.4 + crown_size[1] * 0.5,
+            hz,
+            rot_local=None if is_bucket else rot_x(-0.06 / _RAD * 1.0),
+        )
+        if is_bucket:
+            brim(brim_size, 0.0, base + 0.2, hz, rot_local=None)
+        else:
+            brim(
+                brim_size,
+                0.0,
+                base + 0.3,
+                hz + crown_size[2] * 0.5 + brim_size[2] * 0.5 - 1.0,
+                rot_local=rot_x(0.1 / _RAD * 1.0),
+            )
+            box([2.0, 1.0, 2.0], 0.0, base + crown_size[1] + 0.2, hz, colour=hat_col, rough=0.52)
+        return
+
+    # =====================================================================
+    # 2) 幼童軍帽（1.0 `CubHat`）—— 男：鴨舌帽；女：圓邊帽 + 後面蝴蝶結
+    # =====================================================================
+    if hat_type == "cubCap":
+        crown_bottom = head_top - 7.0
+        g = C["cubCrown"]
+        b = C["cubBrim"]
+        if is_girl:
+            crown_size = [hw_full + g[0], g[1], hd_full + g[2]]
+            brim_size = [hw_full + b[0], b[1], hd_full + b[2]]
+            crown(crown_size, "bucket", 0.0, 0.0, crown_bottom + crown_size[1] * 0.5, hz)
+            brim(brim_size, 0.0, crown_bottom + 0.3, hz)
+            for side in (1.0, -1.0):
+                box(
+                    [2.4, 2.4, 1.0],
+                    side * 1.5,
+                    crown_bottom + 2.4,
+                    hz - crown_size[2] * 0.5 - 0.5,
+                    rot_local=rot_z(side * 0.5 / _RAD),
+                    bevel=0.5,
+                )
+        else:
+            crown_size = [hw_full + g[3], g[4], hd_full + g[5]]
+            brim_size = [hw_full - b[3], b[4], b[5]]
+            crown(crown_size, "cap", 0.0, 0.0, crown_bottom + crown_size[1] * 0.5, hz, rot_local=rot_x(-0.05 / _RAD))
+            brim(
+                brim_size,
+                0.0,
+                crown_bottom + 0.3,
+                hz + crown_size[2] * 0.5 + brim_size[2] * 0.5 - 1.0,
+                rot_local=rot_x(0.1 / _RAD),
+            )
         if cap_tex is not None:
-            nrm = WN(np.array([0.0, 0.0, 1.0], dtype=np.float32))
-            sc.add_textured_patch_3d(
-                WV(v3(-2.0 + 2.6, badge_cy, z_front)),
-                nrm,
-                WN(v3(1.0, 0.0, 0.0)),
-                WN(v3(0.0, 1.0, 0.0)),
-                S_cm(badge_w),
-                S_cm(badge_h),
-                cap_tex,
-                lift=S_cm(0.10),
+            # 1.0 v36/v37：章中心 = 帽冠底 + 0.72 × 高；深度 = 該高度帽冠**實際最出** z + 0.12
+            badge_cy = crown_bottom + crown_size[1] * 0.72
+            pts = crown_geometry(tuple(crown_size), "bucket" if is_girl else "cap", 0.0)
+            # 1.0 用 |Δy| < 0.4 取「帽章高度嘅最出點」；本機帽章高 2.4 cm，
+            # 所以掃晒成個章嘅高度範圍，令章嘅上下兩邊都唔會陷落帽身（唔會出現半邊被切）。
+            y_rel = badge_cy - (crown_bottom + crown_size[1] * 0.5)
+            band_sel = np.abs(pts[:, 1] - y_rel) <= 2.4 * 0.5 + 0.25
+            z_at = float(np.max(pts[band_sel][:, 2]))
+            badge_plane(0.0, badge_cy, hz + z_at + 0.12, 3.2, 2.4, tex=cap_tex)
+        return
+
+    # =====================================================================
+    # 3) 貝雷帽（1.0 `ScoutBeret`）—— 黑色膠邊 + 側塌帽冠 + 帽頂鈕 + 帽章
+    # =====================================================================
+    if hat_type == "beret":
+        bc = C["beretBand"]
+        lo = skull_at(hw_full, hd_full, 0.55)
+        hi = skull_at(hw_full, hd_full, 0.74)
+        # 1.0 嘅 band 公式；+0.35 cm 係本機「防夾」餘量：
+        # 1.0 個頭係方圓（sculptBox），我哋係橢球，側面同 band 幾乎貼住
+        # → 兩個曲面喺剪影位打交，會見到閃斑。0.35 cm 睇唔出，但閃斑會消失。
+        band = [
+            ((lo[0] + hi[0]) * 0.5) * bc[0] * bc[1] + HAT_ANTICLIP_CM,
+            bc[2],
+            ((lo[1] + hi[1]) * 0.5) * bc[3] * bc[4] + HAT_ANTICLIP_CM,
+        ]
+        # 1.0：膠邊底離眉 2 cm、膠邊高 2 cm；人物（figure）模式再坐低 1.2 cm
+        figure = not is_blocky
+        band_y = brow_y + 2.0 + 1.0 - (1.2 if figure else 0.0)
+        crown(band, "beret", 0.0, 0.0, band_y, hz, colour=band_col, rough=0.42)
+
+        rc = C["beretCrown"]
+        crown_size = [hw_full + rc[0], rc[1], hd_full + rc[2]]
+        crown_bottom_local = brow_y + 0.6
+        crown_cx, crown_cz = -2.0, hz - 0.5
+        crown_cy = crown_bottom_local + crown_size[1] * 0.5
+        rot_beret = rot_x(-0.05 / _RAD) @ rot_z(0.14 / _RAD)
+        crown(crown_size, "beret", 0.55, crown_cx, crown_cy, crown_cz, rot_local=rot_beret, rough=0.52)
+
+        pts = crown_geometry(tuple(crown_size), "beret", 0.55)
+        top = crown_top_at(pts, 0.0, 0.0, 2.2)
+        if top is not None:
+            knob_local = np.array([top[1], top[0] - 0.1, top[2]], dtype=np.float32)
+            knob_w = R @ rot_beret
+            sc.add_ellipsoid(
+                W(crown_cx + knob_local[0], crown_cy + knob_local[1] + 0.20, crown_cz + knob_local[2]),
+                (S_cm(0.55), S_cm(0.30), S_cm(0.55)),
+                hat_col,
+                rot=knob_w,
+                roughness=0.55,
+            )
+        if cap_tex is not None:
+            badge_h = C["badgeHeight"][0]
+            eye_x = hw_full * 0.5 - 5.25  # 穿著者左眼（+x）
+            crown_bottom_world = crown_cy - crown_size[1] * 0.5
+            badge_bottom_world = crown_bottom_world + crown_size[1] * C["badgeCenter"][0] - badge_h * 0.5
+            lx = eye_x - crown_cx
+            y_bottom_local = badge_bottom_world - crown_cy
+            z_front = crown_front_at(pts, lx, y_bottom_local, y_bottom_local + badge_h)
+            z_local = (z_front if z_front is not None else crown_size[2] * 0.5) - crown_cz + 0.1
+            bw = C["badgeHeight"][0]
+            bh = bw * _badge_aspect(cap_tex)
+            badge_plane(
+                crown_cx + lx,
+                badge_bottom_world + badge_h * 0.5,
+                crown_cz + z_local,
+                bw,
+                bh,
+                rot_local=rot_beret,
+                tex=cap_tex,
             )
         return
 
+    # =====================================================================
+    # 4) 金邊硬帽（1.0 `HardHat`）—— 帽章喺**側面**（穿著者右 = −x）
+    # =====================================================================
     if hat_type in ("hardHat", "hard"):
-        # ── 深綠色金邊硬帽（成年領袖編號 3／4，手冊 P.100／P.105）──
-        crown_size = (hw_full + 2.4, 9.0, hd_full + 2.4)
-        crown_bottom = brow_y + 1.0
-        _draw_crown(sc, W, R, S_cm, 0.0, hz, crown_bottom,
-                    crown_size, "hard", hat_col, roughness=0.45)
+        hc = C["hardHat"]
+        base = brow_y + 4.0
+        size = [hw_full + hc[0], hc[1], hd_full + hc[2]]
+        crown(size, "hard", 0.0, 0.0, base + size[1] * 0.5, hz, rough=0.45)
+        # 1.0 `hardHatFaces`：頂邊＋帽邊金邊
         gold = hex_rgb01("#C9A227")
         sc.add_ellipsoid(
-            W(0.0, crown_bottom + 0.18, hz),
-            (S_cm((hw_full + 2.8) * 0.5), S_cm(0.20), S_cm((hd_full + 2.8) * 0.5)),
+            W(0.0, base + 0.28, hz),
+            (S_cm((hw_full + hc[0] + 0.3) * 0.5), S_cm(0.20), S_cm((hd_full + hc[2] + 0.3) * 0.5)),
             gold,
             rot=R,
-            roughness=0.28,
+            roughness=0.26,
         )
         if cap_tex is not None:
-            t_badge = 0.55
-            badge_cy = crown_bottom + crown_size[1] * t_badge
-            z_front = hz + _crown_front(crown_size, "hard", t_badge) + 0.12
-            sc.add_textured_patch_3d(
-                WV(v3(-1.6, badge_cy, z_front)),
-                WN(v3(0.0, 0.0, 1.0)),
-                WN(v3(1.0, 0.0, 0.0)),
-                WN(v3(0.0, 1.0, 0.0)),
-                S_cm(2.6),
-                S_cm(2.6),
-                cap_tex,
-                lift=S_cm(0.10),
+            bw = C["badgeHeight"][0]
+            bh = bw * _badge_aspect(cap_tex)
+            # 1.0：position = [−(size[0]/2 + 0.08), −size[1]/2 + 0.9, 0.5]（底邊），rotation [0, −π/2, 0]
+            bottom_y = base + size[1] * 0.5 - size[1] * 0.5 + 0.9
+            badge_plane(
+                -(size[0] * 0.5 + 0.08),
+                bottom_y + bh * 0.5,
+                hz + 0.5,
+                bw,
+                bh,
+                rot_local=rot_y(-90.0),
+                tex=cap_tex,
             )
         return
 
-    if hat_type == "seaCap":
-        # ── 海童軍白頂帽（手冊 P.38–39）：深藍帽邊 + 白帽牆 + 白帽頂 + 黑帽舌 ──
-        band_h = 3.6
+    # =====================================================================
+    # 4b) 深資海童軍領袖白頂帽（1.0 `SeaLeaderCap`）—— 帽冠 + 白頂 + 黑帽舌 + 帽章
+    # =====================================================================
+    if hat_type in ("seaLeader", "sea_leader"):
+        sea_kind = "sea"
+        band_h = 2.6 if is_girl else 3.4
         band_y = brow_y + 2.0 + band_h * 0.5
-        band_size = (hw_full + 0.8, band_h, hd_full + 0.8)
-        _draw_crown(sc, W, R, S_cm, 0.0, hz, band_y - band_h * 0.5,
-                    band_size, "sea", band_col, roughness=0.42)
-        wall_y = band_y + band_h * 0.5 + 0.55
-        sc.add_rounded_box(
-            W(0.0, wall_y, hz),
-            (S_cm((hw_full + 1.0) * 0.5), S_cm(0.55), S_cm((hd_full + 1.0) * 0.5)),
-            S_cm(0.25),
-            hat_col,
-            rot=R,
-            roughness=0.40,
-        )
-        # 白頂：微拱（唔係一塊平板），底面同帽牆重疊（唔會見到一條罅）
-        top_y2 = wall_y + 0.55 + 0.35
-        sc.add_ellipsoid(
-            W(0.0, top_y2, hz),
-            (S_cm((hw_full + 3.4) * 0.5), S_cm(1.25), S_cm((hd_full + 3.4) * 0.5)),
-            hat_col,
-            rot=R,
-            roughness=0.38,
-        )
-        # 帽帶（tally）貼帽邊正面
+        band = [hw_full + 0.8, band_h, hd_full + 0.8]
+        top = [hw_full + 1.6, 2.2, hd_full + 1.2] if is_girl else [hw_full + 6.0, 1.6, hd_full + 6.0]
+        peak = [hw_full - 5.0, 0.5, 3.0] if is_girl else [hw_full - 3.0, 0.6, 5.0]
+        crown(band, sea_kind, 0.0, 0.0, band_y, hz, colour=band_col, rough=0.42)
+        top_y = band_y + band_h * 0.5 + top[1] * 0.5 - 0.1
+        box(top, 0.0, top_y, hz - (0.4 if is_girl else 0.0),
+            rot_local=rot_x(-0.12 / _RAD) if is_girl else None, colour=hat_col, bevel=0.14)
+        front = hz + band[2] * 0.5
+        brim(peak, 0.0, band_y - band_h * 0.5 + 0.2, front + peak[2] * 0.5 - 0.6,
+             rot_local=rot_x(0.28 / _RAD), colour=hex_rgb01("#191C21"), rough=0.22)
+        if cap_tex is not None:
+            bw, bh = (2.4, 2.8) if is_girl else (2.8, 3.3)
+            badge_plane(0.0, band_y + (0.3 if is_girl else 0.2), front + 0.08, bw, bh, tex=cap_tex)
+        return
+
+    # =====================================================================
+    # 5) 海童軍白頂帽（1.0 `SeaCap`）—— 深藍帽帶 + 白帽牆 + 白帽頂 + 帽帶字 + 蝴蝶結
+    # =====================================================================
+    if hat_type == "seaCap":
+        sc_ = C["seaBand"]
+        band_h = sc_[0]
+        band_y = brow_y + sc_[1] + band_h * 0.5
+        wl = C["seaWall"]
+        tp = C["seaTop"]
+        band = [hw_full + 0.8, band_h, hd_full + 0.8]
+        wall = [hw_full + wl[0], wl[1], hd_full + wl[2]]
+        top = [hw_full + tp[0], tp[1], hd_full + tp[2]]
+        crown(band, "sea", 0.0, 0.0, band_y, hz, colour=band_col, rough=0.42)
+        wall_y = band_y + band_h * 0.5 + wall[1] * 0.5
+        box(wall, 0.0, wall_y, hz, colour=hat_col, rough=0.40, bevel=0.12)
+        top_y = wall_y + wall[1] * 0.5 + top[1] * 0.5 - 0.2
+        box(top, 0.0, top_y, hz, colour=hat_col, rough=0.38, bevel=0.14)
         if cap_tex is not None:
             tally_w = min(hw_full - 2.0, 13.0)
-            sc.add_textured_patch_3d(
-                WV(v3(0.0, band_y, hz + band_size[2] * 0.5 + 0.08)),
-                WN(v3(0.0, 0.0, 1.0)),
-                WN(v3(1.0, 0.0, 0.0)),
-                WN(v3(0.0, 1.0, 0.0)),
-                S_cm(tally_w),
-                S_cm(max(1.2, tally_w / 4.3)),
-                cap_tex,
-                lift=S_cm(0.06),
-            )
-        # 黑帽舌
-        sc.add_ellipsoid(
-            W(0.0, band_y - band_h * 0.5 - 0.05, hz + hd_full * 0.5 + 1.5),
-            (S_cm(hw_full * 0.46), S_cm(0.16), S_cm(1.7)),
-            hex_rgb01("#191C21"),
-            rot=R @ rot_x(9.0),
-            roughness=0.22,
-        )
-        return
-
-    if hat_type in ("cubCap", "cap"):
-        if hat_type == "cap":
-            # ── 小童軍藍色漁夫帽（手冊 P.96）──
-            crown_size = (hw_full + 1.2, 8.0, hd_full + 1.2)
-            crown_bottom = top_y - 4.4
-            _draw_crown(sc, W, R, S_cm, 0.0, hz, crown_bottom,
-                        crown_size, "cap", hat_col, roughness=0.50)
-            sc.add_ellipsoid(
-                W(0.0, crown_bottom + 0.20, hz + hd_full * 0.5 + 1.9),
-                (S_cm(hw_full * 0.66), S_cm(0.22), S_cm(2.1)),
-                hat_col,
-                rot=R @ rot_x(-11.0),
-                roughness=0.48,
-            )
-            return
-        # ── 幼童軍帽（手冊 P.98）：男 = 深綠黃間鴨舌帽；女 = 圓邊帽 + 後蝴蝶結 ──
-        crown_bottom = top_y - 7.0
-        if is_girl:
-            crown_size = (hw_full + 4.4, 8.5, hd_full + 4.4)
-            _draw_crown(sc, W, R, S_cm, 0.0, hz, crown_bottom,
-                        crown_size, "bucket", hat_col, roughness=0.50)
-            sc.add_ellipsoid(
-                W(0.0, crown_bottom + 0.35, hz),
-                (S_cm((hw_full + 6.0) * 0.5), S_cm(0.20), S_cm((hd_full + 6.0) * 0.5)),
-                hat_col,
-                rot=R,
-                roughness=0.48,
-            )
-            for side in (-1.0, 1.0):
-                sc.add_rounded_box(
-                    W(side * 1.5, crown_bottom + 2.55, hz - crown_size[2] * 0.5 - 0.5),
-                    (S_cm(1.2), S_cm(1.2), S_cm(0.5)),
-                    S_cm(0.45),
-                    hat_col,
-                    rot=R @ rot_z(side * 28.0),
-                    roughness=0.48,
-                )
-            return
-        crown_size = (hw_full + 3.6, 7.5, hd_full + 3.6)
-        _draw_crown(sc, W, R, S_cm, 0.0, hz, crown_bottom,
-                    crown_size, "cap", hat_col, roughness=0.50)
-        sc.add_ellipsoid(
-            W(0.0, crown_bottom + 0.20, hz + hd_full * 0.5 + 1.7),
-            (S_cm(hw_full * 0.62), S_cm(0.20), S_cm(1.95)),
-            hat_col,
-            rot=R @ rot_x(-11.0),
-            roughness=0.48,
-        )
-        if cap_tex is not None:
-            # 1.0 v36：帽章擺帽冠上面 1/3（0.72 高），深度用該高度嘅實際 profile
-            t_badge = 0.72
-            badge_cy = crown_bottom + crown_size[1] * t_badge
-            z_front = hz + _crown_front(crown_size, "cap", t_badge) + 0.12
-            sc.add_textured_patch_3d(
-                WV(v3(0.0, badge_cy, z_front)),
-                WN(v3(0.0, 0.0, 1.0)),
-                WN(v3(1.0, 0.0, 0.0)),
-                WN(v3(0.0, 1.0, 0.0)),
-                S_cm(3.2),
-                S_cm(2.4),
-                cap_tex,
-                lift=S_cm(0.10),
+            badge_plane(0.0, band_y, hz + band[2] * 0.5 + 0.06, tally_w, tally_w / 4.3, tex=cap_tex)
+        # 蝴蝶結（穿著者左邊中央）+ 兩條帽帶尾
+        bow_col = hex_rgb01("#34343A")
+        side_x = band[0] * 0.5 + 0.25
+        for s in (1.0, -1.0):
+            box([0.5, 1.4, 1.5], side_x, band_y, hz + s * 0.75, rot_local=rot_x(s * 0.35 / _RAD), colour=bow_col, bevel=0.2)
+        box([0.7, 0.9, 0.7], side_x + 0.1, band_y, hz, colour=bow_col, bevel=0.2)
+        for s in (1.0, -1.0):
+            box(
+                [0.3, 3.0, 0.9],
+                side_x + 0.05,
+                band_y - 1.6,
+                hz + s * 0.5,
+                rot_local=rot_x(s * 0.25 / _RAD),
+                colour=bow_col,
+                bevel=0.12,
             )
         return
 
@@ -1697,8 +1719,8 @@ def draw_scout_figure(
                 roughness=0.46,
             )
             sc.add_ellipsoid(
-                W(0.0, head_cy + head_hh * (0.12 if wear_hat else 0.22), hz - 1.5),
-                (S_cm(head_hw * 1.12), S_cm(head_hh * (0.88 if wear_hat else 1.02)), S_cm(head_hd * 1.04)),
+                W(0.0, head_cy + head_hh * (0.03 if wear_hat else 0.22), hz - 1.5),
+                (S_cm(head_hw * (0.97 if wear_hat else 1.12)), S_cm(head_hh * (0.80 if wear_hat else 1.02)), S_cm(head_hd * (0.99 if wear_hat else 1.04))),
                 COL["hair_dark"],
                 rot=R,
                 roughness=0.44,

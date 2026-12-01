@@ -4,11 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="copyright" content="© SCOUT SYSTEM">
-<meta name="app-version" content="v3.11.0">
+<meta name="app-version" content="v3.12.0">
 <meta name="robots" content="noindex">
-<title>3D 主題故事影片生成器 v3.11.0 — © SCOUT SYSTEM</title>
+<title>3D 主題故事影片生成器 v3.12.0 — © SCOUT SYSTEM</title>
 <!--
-  3D 主題故事影片生成器 v3.11.0 · © SCOUT SYSTEM
+  3D 主題故事影片生成器 v3.12.0 · © SCOUT SYSTEM
   純前端 · 直呼 Gemini API（支援 Gemini Canvas 自動攔截） · 唔經任何後端
 
   v3.1 升級重點（場景真正自由：AI 用基本形狀自己砌，冇清單）：
@@ -33,6 +33,18 @@
        唔會再夾硬插入舊 preset 道具。
     6. 【構圖規則】AI prompt 加入三層景深、地平線壓低、頭頂留白、主色 ≤3 等規則，
        再加「畀一塊 ≥3×3 嘅地面 box」提示，畫面自然整齊。
+
+  v3.12 升級重點（帽 100% 跟 SCOUT 3D 1.0 模板）：
+    1. 【唔再自己調數】帽冠／帽簷幾何由 1.0 `hatShape.js` 直譯（`src/scout3d_hats.py`），
+       擺位（`h.w + 4.2`、`bandH 3.6`、`browY = headTop − 7.5`…）逐句照 1.0 `Blocky.jsx`。
+    2. 【逐點驗證】新增 `scripts/compile_scout3d_hats.mjs`（由 1.0 抽真實頂點）
+       同 `scripts/check_scout3d_hat_parity.py`（最近點比對，誤差 < 0.001 cm）；
+       任何一件帽偏離模板就即刻 fail —— 唔會再「唔覺意走位」。
+    3. 【帽章貼帽面】帽章深度改用帽冠**實際**曲面（幼童軍掃晒整個章高度，
+       貝雷帽用 `crownFrontAt`），唔會浮空、唔會被帽身切一半。
+    4. 【帽頂鈕】貝雷帽頂嘅小蒂改為查帽冠實際最高點，圓頂貼帽面。
+    5. 【帽邊唔再閃斑】帽口底蓋改用解析平面，掠射角唔會一閃一閃。
+    6. 【帽下頭髮】戴帽時頭髮收窄，唔會由帽邊穿出。
 
   v3.11 升級重點（對齊 SCOUT 3D v1.0 定稿）：
     1. 【帽真係帽】本機 3D 引擎新增「帽冠放樣曲面」（`Scene3D.add_crown`）：帽冠由
@@ -379,7 +391,7 @@ main{max-width:1400px;margin:0 auto;padding:22px;display:grid;grid-template-colu
         </div>
       </div>
     </details>
-    <span class="ver" id="ver">v3.11.0</span>
+    <span class="ver" id="ver">v3.12.0</span>
   </div>
 </header>
 
@@ -770,8 +782,8 @@ main{max-width:1400px;margin:0 auto;padding:22px;display:grid;grid-template-colu
 /* ══════════════════════════════════════════════════════════════════
    基本設定（對齊 IG貼文生成器 v1.4.0 Canvas 自動攔截機制）
    ══════════════════════════════════════════════════════════════════ */
-const VERSION = 'v3.11.0';
-const APP_VERSION = 'v3.11.0';
+const VERSION = 'v3.12.0';
+const APP_VERSION = 'v3.12.0';
 const apiKey  = "";   /* 【唔好改】Gemini Canvas 環境會透過 fetch 攔截自動注入 */
 let   userKey = "";
 

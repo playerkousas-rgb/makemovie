@@ -50,6 +50,137 @@ def hex_rgb01(hex_str: str) -> RGBf:
     return (int(h[0:2], 16) / 255.0, int(h[2:4], 16) / 255.0, int(h[4:6], 16) / 255.0)
 
 
+# ---------------------------------------------------------------------------
+# SCOUT 3D v1.0 帽曲面（`hatShape.js`）—— 解析版，供 ray-marching 用
+# ---------------------------------------------------------------------------
+# 呢兩個函數就係 1.0 帽冠／帽簷曲面嘅隱式定義：
+#   · `crown_loft_f`      ← hatShape.js `crownGeometry()`（含 DOME_START 收圓、側塌 squish）
+#   · `superellipse_slab_f` ← hatShape.js `brimGeometry()`
+# `scripts/check_scout3d_hat_parity.py` 會用 1.0 產生嘅頂點逐點驗證（誤差 < 0.001 cm）。
+from scout3d_hats import CROWNS, DOME_START, crown_section  # noqa: E402
+
+
+def crown_u_from_y_frac(y_frac: float) -> float:
+    """由帽冠高度比例（-0.5…+0.5）反推 1.0 嘅剖面參數 u。"""
+    y0 = -0.5 + DOME_START * 1.02
+    if y_frac <= y0:
+        return float(min(1.0, max(0.0, (y_frac + 0.5) / 1.02)))
+    span = 0.5 - y0
+    f = math.asin(float(min(1.0, max(-1.0, (y_frac - y0) / span)))) * 2.0 / math.pi
+    return float(min(1.0, DOME_START + f * (1.0 - DOME_START)))
+
+
+def profile_at_vec(kind: str, t: np.ndarray) -> Tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """`profile_at` 嘅向量版（Catmull-Rom，逐段完全一樣）。"""
+    P = np.asarray(CROWNS.get(kind) or CROWNS["cap"], dtype=np.float64)
+    tt = np.clip(np.atleast_1d(np.asarray(t, dtype=np.float64)), 0.0, 1.0)
+    ts = P[:, 0]
+    i = np.clip(np.searchsorted(ts, tt, side="left"), 1, len(P) - 1)
+    p0 = P[np.maximum(0, i - 2)]
+    p1 = P[i - 1]
+    p2 = P[i]
+    p3 = P[np.minimum(len(P) - 1, i + 1)]
+    span = np.where((p2[..., 0] - p1[..., 0]) == 0.0, 1.0, p2[..., 0] - p1[..., 0])
+    f = (tt - p1[..., 0]) / span
+    t2 = f * f
+    t3 = t2 * f
+
+    def cr(k: int) -> np.ndarray:
+        a, b, c, d = p0[..., k], p1[..., k], p2[..., k], p3[..., k]
+        return 0.5 * (2.0 * b + (-a + c) * f + (2.0 * a - 5.0 * b + 4.0 * c - d) * t2 + (-a + 3.0 * b - 3.0 * c + d) * t3)
+
+    return cr(1), cr(2), cr(3)
+
+
+def crown_loft_f(p: np.ndarray, size: Tuple[float, float, float], kind: str = "cap", squish: float = 0.0) -> np.ndarray:
+    """帽冠隱函數：0 = 曲面、<0 = 內部。p = (..., 3) 帽冠本地座標（中心喺原點）。
+
+    同 1.0 `hatShape.js` `crownGeometry()` 完全同一條曲面：
+      · Y(u)：下半線性（×1.02），u > DOME_START 之後用 sin 收圓
+      · 剖面 (a, b, n)：Catmull-Rom；u > DOME_START 之後 a/b × (1−f²)，n 保持 DOME_START 嘅值
+      · 側塌：x′ = x(1−0.16k) + k·(w/2)·0.34，k = squish·u^0.7
+    """
+    w, h, d = float(size[0]), float(size[1]), float(size[2])
+    p = np.asarray(p, dtype=np.float64)
+    y = p[..., 1]
+    y_frac = np.clip(y / max(h, 1e-6), -0.5, 0.5)
+    y0 = -0.5 + DOME_START * 1.02
+    span = 0.5 - y0
+    u_lin = (y_frac + 0.5) / 1.02
+    f_dome = np.arcsin(np.clip((y_frac - y0) / span, -1.0, 1.0)) * 2.0 / math.pi
+    u = np.where(y_frac <= y0, u_lin, DOME_START + f_dome * (1.0 - DOME_START))
+    u = np.clip(u, 0.0, 1.0)
+
+    a, b, n = profile_at_vec(kind, u)
+    a0, b0, n0 = profile_at_vec(kind, np.array(DOME_START))
+    dom = u > DOME_START
+    fd = (u - DOME_START) / (1.0 - DOME_START)
+    kd = 1.0 - fd * fd
+    a = np.where(dom, a0 * kd, a)
+    b = np.where(dom, b0 * kd, b)
+    n = np.where(dom, n0, n)
+
+    A = np.maximum((w / 2.0) * a, 1e-4)
+    B = np.maximum((d / 2.0) * b, 1e-4)
+
+    x = p[..., 0]
+    z = p[..., 2]
+    if squish:
+        kk = squish * np.power(u, 0.7)
+        x = (x - kk * (w / 2.0) * 0.34) / np.maximum(1.0 - 0.16 * kk, 1e-4)
+    return np.power(np.abs(x) / A, n) + np.power(np.abs(z) / B, n) - 1.0
+
+
+def superellipse_slab_f(
+    p: np.ndarray,
+    size: Tuple[float, float, float],
+    n: float = 5.5,
+    edge: float = 0.94,
+) -> np.ndarray:
+    """帽簷隱函數（1.0 `brimGeometry`）：圓角矩形薄板，邊緣由 1.0 收到 `edge`。"""
+    w, h, d = float(size[0]), float(size[1]), float(size[2])
+    p = np.asarray(p, dtype=np.float64)
+    y = p[..., 1]
+    ty = np.clip(np.abs(y) / max(h * 0.5, 1e-6), 0.0, 1.0)
+    # 1.0：|y| <= 0.82·h/2 時 k=1，之後線性收到 edge
+    inner = 1.0 - 0.18
+    k = np.where(ty <= inner, 1.0, 1.0 + (edge - 1.0) * (ty - inner) / 0.18)
+    A = np.maximum((w / 2.0) * k, 1e-4)
+    B = np.maximum((d / 2.0) * k, 1e-4)
+    f = np.power(np.abs(p[..., 0]) / A, n) + np.power(np.abs(p[..., 2]) / B, n) - 1.0
+    cap = (np.abs(y) - h * 0.5) / max(h, 1e-6)
+    return np.maximum(f, cap)
+
+
+def crown_loft_point(p: np.ndarray, size: Tuple[float, float, float], kind: str = "cap", squish: float = 0.0) -> np.ndarray:
+    """把點投影返帽冠曲面（同 (u, θ) 對應）—— 驗證曲面用。"""
+    w, h, d = float(size[0]), float(size[1]), float(size[2])
+    p = np.asarray(p, dtype=np.float64)
+    u = crown_u_from_y_frac(float(np.clip(p[1] / max(h, 1e-6), -0.5, 0.5)))
+    a, b, _n = crown_section(kind, u)
+    A = (w / 2.0) * a
+    B = (d / 2.0) * b
+    x = p[0]
+    if squish:
+        kk = squish * (u ** 0.7)
+        x = (x - kk * (w / 2.0) * 0.34) / max(1.0 - 0.16 * kk, 1e-4)
+    th = math.atan2(p[2] / max(B, 1e-6), x / max(A, 1e-6))
+    out = np.array([A * math.cos(th), crown_height_frac(u) * h, B * math.sin(th)])
+    if squish:
+        kk = squish * (u ** 0.7)
+        out[0] = out[0] * (1.0 - 0.16 * kk) + kk * (w / 2.0) * 0.34
+    return out
+
+
+def crown_height_frac(u: float) -> float:
+    """1.0 帽冠 Y(u)：回傳高度比例（-0.5…+0.5）。"""
+    if u <= DOME_START:
+        return -0.5 + u * 1.02
+    y0 = -0.5 + DOME_START * 1.02
+    f = (u - DOME_START) / (1.0 - DOME_START)
+    return y0 + (0.5 - y0) * math.sin(f * math.pi / 2.0)
+
+
 @dataclass
 class Camera3D:
     pos: np.ndarray       # (3,) camera position in world space (Y up)
@@ -472,102 +603,89 @@ class Scene3D:
         n_grid[hy_idx, hx_idx] = n_w_a[hit_m]
         self._commit_hit(x0, y0, x1, y1, valid_grid, t_grid, n_grid, color, roughness, emissive)
 
-    def add_crown(
+    def _march_implicit(
         self,
+        f_at,
+        local_half: np.ndarray,
         center: np.ndarray,
-        height: float,
-        half_w: float,
-        half_d: float,
-        ts: np.ndarray,
-        half_w_scale: np.ndarray,
-        half_d_scale: np.ndarray,
-        expo: np.ndarray,
+        rot: Optional[np.ndarray],
         color: RGBf,
-        rot: Optional[np.ndarray] = None,
-        roughness: float = 0.5,
+        roughness: float,
         samples: int = 26,
         emissive: Optional[RGBf] = None,
+        steps: int = 8,
+        plane_y: Optional[float] = None,
     ) -> None:
-        """帽冠：超橢圓剖面嘅迴轉體（放樣曲面），一個 primitive 畫完成個帽身。
+        """對隱函數做 ray-marching（含 7 步二分 + 中央差分法線）。
 
-        為咩要新 primitive（v3.11，跟 SCOUT3D 1.0 `hatShape.js`）：
-          帽冠係「上窄下闊、中段最闊、頂部收圓」嘅連續曲面。
-          用一疊橢球砌會見到一環環接縫（用戶：似「帽分兩層」）；
-          一個扁橢球又會變「扁碟」。呢個 primitive 直接對剖面做 ray-marching，
-          剪影同 1.0 一樣順滑，冇接縫。
-
-        `ts` / `half_w_scale` / `half_d_scale` / `expo` = 剖面控制點（t, a, b, n），
-        t=0 係帽口，t=1 係帽頂；a/b 係相對 half_w/half_d 嘅比例。
+        `f_at(p)` 收 (..., 3) 本地座標，回傳數值（<0 = 喺曲面內部）。
+        本地 AABB = 以原點為中心 ±local_half。
         """
-        h = float(height)
-        max_r = float(max(half_w, half_d) * 1.12) + 0.05
-        world_mid = center + (rot @ np.array([0.0, h * 0.5, 0.0], dtype=np.float32) if rot is not None else np.array([0.0, h * 0.5, 0.0], dtype=np.float32))
-        bound = math.sqrt(max_r * max_r + (h * 0.5) ** 2) + 0.02
-        bb = self.project_bbox(world_mid, bound)
+        lh = np.asarray(local_half, dtype=np.float32)
+        corners = np.array(
+            [[sx * lh[0], sy * lh[1], sz * lh[2]] for sx in (-1, 1) for sy in (-1, 1) for sz in (-1, 1)],
+            dtype=np.float32,
+        )
+        world_corners = corners if rot is None else corners @ np.asarray(rot, dtype=np.float32).T
+        world_corners = world_corners + np.asarray(center, dtype=np.float32)
+        bound_r = float(np.max(np.linalg.norm(world_corners - np.asarray(center, dtype=np.float32), axis=1))) + 0.02
+        bb = self.project_bbox(np.asarray(center, dtype=np.float32), bound_r)
         if bb is None:
             return
         x0, y0, x1, y1 = bb
         rd_w = self.rd[y0:y1, x0:x1]
 
-        # → 帽冠本地座標：原點喺帽口中心，+y 向帽頂
-        oc = self.cam_pos - center
+        oc = self.cam_pos - np.asarray(center, dtype=np.float32)
         if rot is not None:
-            ro = rot.T @ oc
-            rd = np.einsum("ij,hwj->hwi", rot.T, rd_w)
+            Rm = np.asarray(rot, dtype=np.float32)
+            ro = Rm.T @ oc
+            rd = np.einsum("ij,hwj->hwi", Rm.T, rd_w)
         else:
             ro = oc
             rd = rd_w
 
-        # 本地 AABB（圓柱外包盒）快速剔除
-        outer = np.array([max_r, h, max_r], dtype=np.float32)
-        origin = np.array([0.0, h * 0.5, 0.0], dtype=np.float32)
         inv_d = 1.0 / np.where(np.abs(rd) < 1e-6, 1e-6, rd)
-        t1 = (origin - outer - ro) * inv_d
-        t2 = (origin + outer - ro) * inv_d
+        t1 = (-lh - ro) * inv_d
+        t2 = (lh - ro) * inv_d
         tmin = np.max(np.minimum(t1, t2), axis=-1)
         tmax = np.min(np.maximum(t1, t2), axis=-1)
         mask = (tmax > np.maximum(0.05, tmin)) & (tmax > 0.05)
         if not np.any(mask):
             return
-        ys, xs = np.nonzero(mask)
+        ys_all, xs_all = np.nonzero(mask)
+        # 一次過處理 40 萬條射線會食爆記憶體 → 分批（帽喺畫面通常好細，多數一批搞掂）
+        BATCH = 20000
+        for s0 in range(0, len(ys_all), BATCH):
+            self._march_implicit_batch(
+                f_at, rd, ro, rot, x0, y0, x1, y1, tmin, tmax,
+                ys_all[s0:s0 + BATCH], xs_all[s0:s0 + BATCH],
+                color, roughness, samples, emissive, steps, plane_y,
+            )
+
+    def _march_implicit_batch(
+        self, f_at, rd, ro, rot, x0, y0, x1, y1, tmin, tmax, ys, xs,
+        color, roughness, samples, emissive, steps, plane_y=None,
+    ):
+        """跑一批射線嘅 ray-marching，撞到就寫入 z-buffer。"""
+        ys = np.asarray(ys)
+        xs = np.asarray(xs)
         rd_a = rd[ys, xs]
         ro_a = np.broadcast_to(ro, rd_a.shape).astype(np.float32)
         t_lo = np.maximum(0.05, tmin[ys, xs])
         t_hi = tmax[ys, xs]
-
-        ts_a = np.asarray(ts, dtype=np.float32)
-        aw_a = np.asarray(half_w_scale, dtype=np.float32)
-        bd_a = np.asarray(half_d_scale, dtype=np.float32)
-        ex_a = np.asarray(expo, dtype=np.float32)
-
-        def f_at(p: np.ndarray) -> np.ndarray:
-            """帽冠隱函數 F(p)（<0 = 喺內部）。p = (..., 3) 本地座標。"""
-            yy = p[..., 1]
-            tn = np.clip(yy / max(h, 1e-6), 0.0, 1.0)
-            aa = np.interp(tn, ts_a, aw_a) * float(half_w)
-            bb2 = np.interp(tn, ts_a, bd_a) * float(half_d)
-            nn = np.interp(tn, ts_a, ex_a)
-            xx = p[..., 0]
-            zz = p[..., 2]
-            rr = np.sqrt(xx * xx + zz * zz) + 1e-7
-            ca = np.clip(np.abs(xx) / rr, 1e-4, 1.0)
-            sa = np.clip(np.abs(zz) / rr, 1e-4, 1.0)
-            r_surf = ((ca / np.maximum(aa, 1e-4)) ** nn + (sa / np.maximum(bb2, 1e-4)) ** nn) ** (-1.0 / nn)
-            f_rad = rr - r_surf
-            return np.maximum(np.maximum(f_rad, yy - h), -yy)
 
         rd_col = rd_a[:, None, :]  # (M,1,3)
 
         def pts_at(ro_s: np.ndarray, rd_s: np.ndarray, tt: np.ndarray) -> np.ndarray:
             return ro_s[:, None, :] + tt[..., None] * rd_s
 
-        K = max(8, int(samples))
+        # 帽喺畫面細嘅時候唔需要 30 個取樣（細帽 12 個已經足夠）→ 慳時間
+        area = max(1, (x1 - x0) * (y1 - y0))
+        K = int(max(10, min(samples, samples * math.sqrt(area) / 130.0)))
         t_samp = t_lo[:, None] + (t_hi - t_lo)[:, None] * np.linspace(0.0, 1.0, K)[None, :]
         f_samp = f_at(pts_at(ro_a, rd_col, t_samp))
         inside = f_samp < 0.0
         has_hit = np.any(inside, axis=1)
-        if not np.any(has_hit):
-            return
         first_k = np.argmax(inside, axis=1)
         hit = has_hit & (first_k > 0)
         if not np.any(hit):
@@ -578,13 +696,28 @@ class Scene3D:
         rd_s = rd_col[sel]
         ta = t_samp[sel, k_sel - 1]
         tb = t_samp[sel, k_sel]
-        for _ in range(7):  # 二分法收窄
+        for _ in range(steps):
             tm = 0.5 * (ta + tb)
             fm = f_at(pts_at(ro_s, rd_s, tm[:, None]))[:, 0]
             pos = fm >= 0.0
             ta = np.where(pos, tm, ta)
             tb = np.where(pos, tb, tm)
         t_hit = 0.5 * (ta + tb)
+
+        # 底蓋：解析平面 y = plane_y（只喺帽口輪廓內），同帽身取較近者
+        plane_valid = np.zeros(len(t_hit), dtype=bool)
+        if plane_y is not None:
+            dy = rd_s[:, 0, 1]
+            with np.errstate(divide="ignore", invalid="ignore"):
+                tp = (float(plane_y) - ro_s[:, 1]) / dy
+            cand = np.isfinite(tp) & (tp > 0.05) & (tp < t_hit) & (tp >= t_lo[sel] - 1e-3)
+            if np.any(cand):
+                pp = ro_s[cand] + tp[cand, None] * rd_s[cand, 0, :]
+                inside = f_at(pp[None, :, :])[0] < 0.0
+                idx = np.nonzero(cand)[0][inside]
+                if len(idx):
+                    t_hit[idx] = tp[idx]
+                    plane_valid[idx] = True
 
         p_hit = ro_s + t_hit[:, None] * rd_s[:, 0, :]
         eps = 0.02
@@ -594,7 +727,9 @@ class Scene3D:
             d[ax_i] = eps
             grad[:, ax_i] = (f_at(p_hit + d) - f_at(p_hit - d)) / (2.0 * eps)
         grad /= np.maximum(1e-7, np.linalg.norm(grad, axis=-1, keepdims=True))
-        n_w = (grad @ rot.T) if rot is not None else grad
+        if np.any(plane_valid):
+            grad[plane_valid] = np.array([0.0, -1.0, 0.0], dtype=np.float32)
+        n_w = (grad @ np.asarray(rot, dtype=np.float32).T) if rot is not None else grad
         n_w /= np.maximum(1e-7, np.linalg.norm(n_w, axis=-1, keepdims=True))
 
         valid_grid = np.zeros(rd.shape[:2], dtype=bool)
@@ -606,6 +741,62 @@ class Scene3D:
         t_grid[hy, hx] = t_hit.astype(np.float32)
         n_grid[hy, hx] = n_w.astype(np.float32)
         self._commit_hit(x0, y0, x1, y1, valid_grid, t_grid, n_grid, color, roughness, emissive)
+        return ys, xs
+
+    def add_crown_loft(
+        self,
+        center: np.ndarray,
+        size: Tuple[float, float, float],
+        kind: str = "cap",
+        squish: float = 0.0,
+        color: RGBf = (0.2, 0.5, 0.25),
+        rot: Optional[np.ndarray] = None,
+        roughness: float = 0.5,
+        samples: int = 32,
+        emissive: Optional[RGBf] = None,
+    ) -> None:
+        """SCOUT 3D 1.0 帽冠（`hatShape.js` `crownGeometry`）嘅解析曲面。
+
+        `center` = 帽冠幾何中心（本地 y=0），`size` = (闊, 高, 深) cm；
+        `squish` = 側塌（軟帽 0.55，其餘 0）。曲面定義同 1.0 **逐點一致**，
+        由 `scripts/check_scout3d_hat_parity.py` 驗證。
+        """
+        w, h, d = float(size[0]), float(size[1]), float(size[2])
+        half = np.array([max(w, d) * 0.56, h * 0.5, max(w, d) * 0.56], dtype=np.float32)
+
+        def f_at(p: np.ndarray) -> np.ndarray:
+            return crown_loft_f(p, size, kind, squish)
+
+        # 帽口底蓋用**解析平面**（唔放落隱函數）：兩者一齊用 max() 會喺帽口邊形成
+        # 一個尖角，掠射角取樣會一時撞到一時撞唔到 → 帽邊出現一閃一閃嘅斑點。
+        self._march_implicit(
+            f_at, half, center, rot, color, roughness,
+            samples=samples, emissive=emissive, plane_y=-h * 0.5,
+        )
+
+    def add_superellipse_slab(
+        self,
+        center: np.ndarray,
+        size: Tuple[float, float, float],
+        color: RGBf = (0.2, 0.5, 0.25),
+        n: float = 5.5,
+        edge: float = 0.94,
+        rot: Optional[np.ndarray] = None,
+        roughness: float = 0.5,
+        samples: int = 22,
+        emissive: Optional[RGBf] = None,
+    ) -> None:
+        """帽簷／帽舌：1.0 `brimGeometry` 嘅圓角矩形薄板（邊緣收 6%）。"""
+        w, h, d = float(size[0]), float(size[1]), float(size[2])
+        half = np.array([w * 0.5 + 0.02, h * 0.5 + 0.02, d * 0.5 + 0.02], dtype=np.float32)
+
+        def f_at(p: np.ndarray) -> np.ndarray:
+            return superellipse_slab_f(p, size, n=n, edge=edge)
+
+        self._march_implicit(
+            f_at, half, center, rot, color, roughness,
+            samples=samples, emissive=emissive, plane_y=-h * 0.5,
+        )
 
     def add_scout_badge_3d(
         self,
