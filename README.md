@@ -497,3 +497,49 @@ python src\check_badge_assets.py
 `帽款（SCOUT 3D 1.0）：4 款（beret, cap, cubCap, seaCap）· 帽冠剖面 5 套`。
 
 前後對照：`preview/v311_hats_scout3d_1_0.png`（上：v3.10 扁帽；下：v3.11 真帽冠＋膠邊＋帽章貼帽面）。
+
+### 6l. 帽 100% 跟 SCOUT 3D v1.0 模板（v3.12）
+
+用戶要求：**全跟 SCOUT 3D，否則對唔上模板**。所以 v3.12 唔再靠人手調數，
+改為「由 1.0 直接抽真相 + 逐點驗證」：
+
+| 部分 | 來源（1.0） | 本機 |
+|---|---|---|
+| 帽冠曲面 | `src/three/hatShape.js` `crownGeometry()` | `src/scout3d_hats.py`（逐行直譯）+ `Scene3D.add_crown_loft()`（解析隱函數 ray-marching） |
+| 帽簷／帽舌 | `brimGeometry()` | `brim_geometry()` + `Scene3D.add_superellipse_slab()` |
+| 膠邊貼頭 | `sculpt.js` `skullAt()` | `skull_at()` |
+| 帽章深度 | `crownFrontAt()` / 帽冠實際 max z | `crown_front_at()` |
+| 帽頂鈕 | `crownTopAt()` | `crown_top_at()` |
+| 尺寸／位置／角度 | `src/three/Blocky.jsx`（`Hat`／`CubHat`／`ScoutBeret`／`HardHat`／`SeaCap`／`SeaLeaderCap`） | `HAT_V10_CONSTANTS` + `_draw_headwear()` 逐句對應 |
+
+驗證（兩個都要綠燈，否則唔准出片）：
+
+```bat
+python scripts\check_scout3d_hat_parity.py --verbose
+python src\check_badge_assets.py
+```
+
+`check_scout3d_hat_parity.py` 會檢查 5 件事：
+1. **帽冠曲面**：7 個真實尺寸（幼童軍男／女、貝雷帽、膠邊、小童軍帽、海童軍帽帶、硬帽）
+   逐點對 1.0 網格，誤差 < 0.001 cm；
+2. **帽簷**：3 個尺寸同上；
+3. **頭骨剖面**：35 個取樣點（膠邊貼頭用）；
+4. **擺位常數**：由 1.0 `Blocky.jsx` 原句抽數字比對（`h.w + 4.2`、`bandH 3.6`、`browY − 7.5`…）；
+5. **渲染曲面**：引擎用嘅解析曲面要穿過 1.0 每一個頂點（|F| ≤ 0.02）。
+
+SCOUT3D 有新版本時重新同步（會一併更新 `hat_parity.json`）：
+
+```bat
+git clone --depth 1 https://github.com/playerkousas-rgb/SCOUT3D.git D:\SCOUT3D
+cd /d D:\SCOUT3D && npm install
+cd /d D:\makemovie
+node scripts\compile_scout3d_hats.mjs D:\SCOUT3D
+python scripts\check_scout3d_hat_parity.py --verbose
+```
+
+本機兩個「防夾」小餘量（唔影響 1.0 公式，只係本機個頭係橢球、1.0 係方圓盒）：
+
+- `HAT_ANTICLIP_CM = 0.35`：貝雷帽膠邊加 0.35 cm，避免同頭皮喺剪影位打交（閃斑）；
+- 戴帽時頭髮收窄到 0.97 倍，唔會由帽邊穿出。
+
+前後對照：`preview/v312_hats_parity_scout3d.png`（上：v3.11 手調；下：v3.12 跟 1.0）。

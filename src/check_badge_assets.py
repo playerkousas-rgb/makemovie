@@ -115,7 +115,9 @@ def _check_hats() -> tuple[list[str], str]:
         missing = [k for k in kinds if k not in supported]
         for k in missing:
             problems.append(f"帽款 {k} 未有實作（會變光頭）")
-        crown_kinds = sorted(C._HAT_CROWNS)
+        from scout3d_hats import CROWNS as _CROWNS  # noqa: PLC0415
+
+        crown_kinds = sorted(_CROWNS)
         if not crown_kinds:
             problems.append("帽冠剖面表 _HAT_CROWNS 係空")
         return problems, f"{len(kinds)} 款（{', '.join(kinds)}）· 帽冠剖面 {len(crown_kinds)} 套"
