@@ -543,3 +543,76 @@ python scripts\check_scout3d_hat_parity.py --verbose
 - 戴帽時頭髮收窄到 0.97 倍，唔會由帽邊穿出。
 
 前後對照：`preview/v312_hats_parity_scout3d.png`（上：v3.11 手調；下：v3.12 跟 1.0）。
+
+### 6m. 運鏡真係轉得到（v3.13）
+
+舊版 `orbit_left`／`orbit_right` 最多 **14°**、`pan` 只移 0.55，所以「向左／右轉」永遠只係閃一閃，
+袖章同背面完全睇唔到。v3.13 把運鏡變成**有度數嘅語言**，AI 可以自己作，唔再被 11 個 ID 綁死。
+
+**兩種寫法（舊 spec 一字不改照用）**
+
+```json
+"camera": "orbit_360"
+```
+
+```json
+"camera": {"move":"orbit","deg":270,"dir":"left","ease":"linear",
+           "dist":6.0,"height":1.7,"target_y":1.45,"fov":35}
+```
+
+| 欄位 | 意思 | 範圍 |
+|---|---|---|
+| `move` | `orbit`（鏡頭繞住人行）／`turntable`（角色自己轉、鏡頭定住）／`dolly`／`pan`／`tilt`／`crane`／`low_angle`／`handheld` | — |
+| `deg` | 轉幾多度（180＝轉到背面，360＝轉一圈零死角） | 0–360（最多 1080） |
+| `dir` | `left`／`right`（順／逆時針） | — |
+| `ease` | `linear`（均速，最似轉盤）／`ease`（起停有加速） | — |
+| `dist` / `height` / `target_y` / `fov` | 順手改構圖 | 2–12 / 0.6–3.5 / 0.8–2.2 / 25–55 |
+
+**逐鏡叫角色自己轉**（唔改鏡頭，只轉人）
+
+```json
+{"duration": 3.0, "turn": 360, "scene": { }}
+```
+
+`turn` 360 ＝ 由正面轉一圈返正面；`turn` 180 ＝ 全程停在背面（睇旅章）。
+逐個角色寫 `characters[].turn` 就只轉嗰一位。
+
+**新 ID**（下拉選單都有）
+`orbit_180` · `orbit_360` · `turntable_180` · `turntable_360`；`orbit_left/right` 由 14° 加大到 60°。
+Preset 場景用 `turntable` 會自動改用 orbit（因為 preset 嘅人仔角度寫死），一樣轉到背面。
+
+**驗證**
+
+```bat
+python scripts\check_camera_language.py
+```
+
+7 組檢查：orbit 360 行足一圈、turntable 鏡頭唔動、舊 ID 相容（而且唔再係 14°）、
+亂寫數值會夾返安全範圍、逐鏡 `turn`、片長鎖定、`fit_length: warn` 可以關。
+前後對照：`preview/v313_cam360_angles.png`（上：v3.12 舊版 14°；下：v3.13 轉足 360°）。
+
+### 6n. 劇本／場景／運鏡三樣獨立（v3.13）
+
+HTML 第 1 步而家有三個開關，每樣「AI 全權」或者「我話事」：
+
+| 開關 | 我話事（self） | 交 AI |
+|---|---|---|
+| 📝 劇本 | 貼旁白草稿（一行＝一鏡），AI 只潤飾，**唔准改劇情、唔准少鏡** | AI 由主題寫晒 |
+| 🏞️ 場景 | 固定 preset（逐鏡仍然可以自己打字改） | AI 每鏡自己砌 `scene.objects` |
+| 🎥 運鏡 | 全片一個運鏡（逐鏡可以個別覆蓋） | AI 自己寫 ID 或者物件（例如 `{"move":"turntable","deg":360}`） |
+
+鎖咗邊樣，AI 回傳嗰樣就會被覆蓋返，唔會偷偷改你嘅決定。
+
+### 6o. 片長真係鎖得住（v3.13）
+
+舊版 `target_sec` 只係「事後對帳」：你揀 30 秒、旁白 41 秒，佢照出一條 41 秒片，只係印句警告。
+而家 runner 喺**配音之前**就按目標剪：
+
+```
+[scout3d-runner] ✂️ 片長鎖定：目標 30s → 已剪 6 句，預計 30.9s
+    · 第 4 鏡尾句「真係好期待呢一次嘅旅程」
+```
+
+- 先剪最長嗰句嘅尾段，唔夠就併走中間最空洞嘅一鏡（保留頭兩鏡同尾鏡）
+- 想保留原文：spec 寫 `"fit_length": "warn"`
+- 配音之後仍然會用**真實語音長度**鎖每鏡秒數（所以唔會剪完又變長）

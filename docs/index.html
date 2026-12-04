@@ -4,11 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="copyright" content="© SCOUT SYSTEM">
-<meta name="app-version" content="v3.12.0">
+<meta name="app-version" content="v3.13.0">
 <meta name="robots" content="noindex">
-<title>3D 主題故事影片生成器 v3.12.0 — © SCOUT SYSTEM</title>
+<title>3D 主題故事影片生成器 v3.13.0 — © SCOUT SYSTEM</title>
 <!--
-  3D 主題故事影片生成器 v3.12.0 · © SCOUT SYSTEM
+  3D 主題故事影片生成器 v3.13.0 · © SCOUT SYSTEM
   純前端 · 直呼 Gemini API（支援 Gemini Canvas 自動攔截） · 唔經任何後端
 
   v3.1 升級重點（場景真正自由：AI 用基本形狀自己砌，冇清單）：
@@ -33,6 +33,25 @@
        唔會再夾硬插入舊 preset 道具。
     6. 【構圖規則】AI prompt 加入三層景深、地平線壓低、頭頂留白、主色 ≤3 等規則，
        再加「畀一塊 ≥3×3 嘅地面 box」提示，畫面自然整齊。
+
+  v3.13 升級重點（運鏡真係轉得到 ＋ 三樣獨立話事）：
+    1. 【360° 真係 360°】舊版 orbit 最多 14°、pan 0.55，所以「向左／右轉」永遠只係
+       閃一閃，袖章同背面完全睇唔到。而家運鏡有 `deg`：orbit 0–360（鏡頭繞住人行）、
+       turntable 0–360（角色自己轉、鏡頭定住），仲有 orbit_180／orbit_360／
+       turntable_180／turntable_360 四個新 ID。
+    2. 【運鏡語言交返 AI】AI 唔再被「必須從以下 ID 揀」鎖死：可以自己寫
+       `{"move":"orbit","deg":270,"dir":"left","ease":"linear","dist":6,"height":1.7,"fov":35}`，
+       連構圖（dist／height／target_y／fov）都可以自己定。舊 ID 全部照用，舊 spec 唔會壞。
+    3. 【角色自己轉】每鏡可以寫 `"turn": 360`（或者逐個角色寫），角色自己轉一圈
+       俾觀眾睇齊右袖旅章、背面、左肩專章帶 —— 唔使再靠 preset。
+    4. 【預設場景都轉到】`turntable` 用喺 preset 場景時自動改用 orbit，一樣轉到背面。
+    5. 【劇本／場景／運鏡三樣獨立】新介面三個開關：
+       📝 劇本「完全由 AI」／「我寫（AI 潤飾，一行一鏡，AI 唔准改劇情）」；
+       🏞️ 場景「完全由 AI 設計」／「我話事（固定場景）」；
+       🎥 運鏡「完全由 AI 導演」／「我自己揀」。想自己拎返邊樣就拎返，AI 唔會蓋過。
+    6. 【片長真係鎖得住】舊版 `target_sec` 只係事後印句警告，照出一條長片。
+       而家 runner 喺**配音之前**就按目標剪最長嗰句／併鏡，並逐句講明剪咗乜
+       （`"fit_length": "warn"` 可以關）。你打 60 秒就真係 60 秒左右。
 
   v3.12 升級重點（帽 100% 跟 SCOUT 3D 1.0 模板）：
     1. 【唔再自己調數】帽冠／帽簷幾何由 1.0 `hatShape.js` 直譯（`src/scout3d_hats.py`），
@@ -205,7 +224,8 @@ main{max-width:1400px;margin:0 auto;padding:22px;display:grid;grid-template-colu
 .mini{font-size:12px;color:var(--muted);margin-top:6px;line-height:1.6}
 [hidden]{display:none!important}
 .row2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
-@media(max-width:620px){.row2{grid-template-columns:1fr}}
+.row3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px}
+@media(max-width:760px){.row2,.row3{grid-template-columns:1fr}}
 /* ---------- 多角色陣容 ---------- */
 .castrow{border:1.5px solid var(--line);border-radius:var(--r-md);background:#fff;padding:10px 11px;margin-bottom:9px}
 .castrow .ctitle{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:12.5px;font-weight:800;color:var(--brand-deep);margin-bottom:8px}
@@ -391,7 +411,7 @@ main{max-width:1400px;margin:0 auto;padding:22px;display:grid;grid-template-colu
         </div>
       </div>
     </details>
-    <span class="ver" id="ver">v3.12.0</span>
+    <span class="ver" id="ver">v3.13.0</span>
   </div>
 </header>
 
@@ -516,25 +536,48 @@ main{max-width:1400px;margin:0 auto;padding:22px;display:grid;grid-template-colu
           </div>
         </div>
 
-        <!-- 1E. 場景 ＆ 運鏡（AI 導演 / 自己話事） -->
+        <!-- 1E. 三個獨立開關：劇本 / 場景 / 運鏡 —— 邊樣想自己話事就自己拎返 -->
         <div class="field">
-          <label>🎥 場景 ＆ 運鏡（想 AI 做導演，定自己話事？）</label>
-          <select id="f_director">
-            <option value="ai">🤖 AI 自動導演：每鏡自己揀場景＋運鏡（推薦）</option>
-            <option value="cam">🎥 我揀運鏡：場景交 AI，全片用我揀嘅運鏡</option>
-            <option value="full">🎬 我全權話事：固定同一個場景＋同一個運鏡</option>
-          </select>
+          <label>🎬 邊個話事？（三樣獨立，唔鍾意邊樣就自己拎返）</label>
+          <div class="row3">
+            <div class="field" style="margin-bottom:0">
+              <label>📝 劇本／旁白</label>
+              <select id="f_script">
+                <option value="ai">🤖 完全由 AI 寫</option>
+                <option value="self">✍️ 我寫（AI 幫我潤飾）</option>
+              </select>
+            </div>
+            <div class="field" style="margin-bottom:0">
+              <label>🏞️ 場景</label>
+              <select id="f_scene_mode">
+                <option value="ai">🤖 完全由 AI 設計</option>
+                <option value="self">🎬 我話事（固定場景）</option>
+              </select>
+            </div>
+            <div class="field" style="margin-bottom:0">
+              <label>🎥 運鏡</label>
+              <select id="f_cam_mode">
+                <option value="ai">🤖 完全由 AI 導演</option>
+                <option value="self">🎥 我自己揀</option>
+              </select>
+            </div>
+          </div>
+          <div id="scriptDraftWrap" style="margin-top:10px" hidden>
+            <label>✍️ 我嘅旁白草稿（一行＝一鏡；AI 只負責潤飾，唔會改你嘅劇情）</label>
+            <textarea id="f_script_draft" rows="6" placeholder="今日露營第一日，我帶漏咗營釘&#10;阿明話唔怕，用石頭頂住先&#10;結果半夜大風，帳篷飛起咗"></textarea>
+            <div class="mini">留空＝照舊交畀 AI 由主題自己寫。</div>
+          </div>
           <div class="row2" id="directorExtra" style="margin-top:10px" hidden>
             <div class="field" id="scenePickWrap" style="margin-bottom:0" hidden>
               <label>🏞️ 固定場景</label>
               <select id="f_scene"></select>
             </div>
-            <div class="field" style="margin-bottom:0">
-              <label>🎥 運鏡</label>
+            <div class="field" id="cameraPickWrap" style="margin-bottom:0" hidden>
+              <label>🎥 運鏡（全片一個，逐鏡可以改）</label>
               <select id="f_camera"></select>
             </div>
           </div>
-          <div class="mini" id="directorHint">AI 會按劇情自己設計每一鏡嘅場景（唔限 preset）同運鏡。</div>
+          <div class="mini" id="directorHint">AI 會按劇情自己設計每一鏡嘅場景（唔限 preset）同運鏡（可以自己寫 360°/轉盤度數）。</div>
         </div>
 
         <!-- 1F. 多角色陣容（每人獨立支部／制服碼） -->
@@ -782,8 +825,8 @@ main{max-width:1400px;margin:0 auto;padding:22px;display:grid;grid-template-colu
 /* ══════════════════════════════════════════════════════════════════
    基本設定（對齊 IG貼文生成器 v1.4.0 Canvas 自動攔截機制）
    ══════════════════════════════════════════════════════════════════ */
-const VERSION = 'v3.12.0';
-const APP_VERSION = 'v3.12.0';
+const VERSION = 'v3.13.0';
+const APP_VERSION = 'v3.13.0';
 const apiKey  = "";   /* 【唔好改】Gemini Canvas 環境會透過 fetch 攔截自動注入 */
 let   userKey = "";
 
@@ -997,7 +1040,7 @@ const PRESETS = [
 ];
 const PRESET_MAP = Object.fromEntries(PRESETS.map(p => [p.id, p]));
 
-/* 🎥 11 種運鏡：auto = 跟場景原有運鏡；其餘由 Python runner 喺 3D 機位上加鏡頭運動。
+/* 🎥 運鏡（v3.13）：15 個 shorthand ＋ AI 自己寫物件（可以 360°／轉盤）。
    可以交畀 AI 每鏡自己揀（AI 導演），或由用戶固定一個（我話事）。 */
 const CAMERAS = [
   { id:'auto',       emoji:'🎬', name:'跟場景預設', note:'跟返每個場景原本嘅運鏡' },
@@ -1006,14 +1049,26 @@ const CAMERAS = [
   { id:'pan_left',   emoji:'⬅️', name:'向左橫移',   note:'鏡頭平移到左邊' },
   { id:'pan_right',  emoji:'➡️', name:'向右橫移',   note:'鏡頭平移到右邊' },
   { id:'tilt_up',    emoji:'⬆️', name:'上搖',       note:'由身體搖上天空／臉' },
-  { id:'orbit_left', emoji:'🔄', name:'環繞左轉',   note:'圍住主角轉向左' },
-  { id:'orbit_right',emoji:'🔁', name:'環繞右轉',   note:'圍住主角轉向右' },
+  { id:'orbit_left', emoji:'🔄', name:'環繞左轉 60°', note:'圍住主角轉向左 60 度' },
+  { id:'orbit_right',emoji:'🔁', name:'環繞右轉 60°', note:'圍住主角轉向右 60 度' },
+  { id:'orbit_180',  emoji:'↩️', name:'環繞半圈 180°', note:'鏡頭轉到主角背面' },
+  { id:'orbit_360',  emoji:'🌐', name:'環繞一圈 360°', note:'背景轉一圈、人企定' },
+  { id:'turntable_180', emoji:'🎡', name:'轉盤半圈 180°', note:'人自己轉，鏡頭定（睇背面旅章）' },
+  { id:'turntable_360', emoji:'💫', name:'轉盤一圈 360°', note:'人轉一圈，袖章＋背面零死角' },
   { id:'crane_up',   emoji:'🏗️', name:'升高俯瞰',   note:'鏡頭慢慢升起' },
   { id:'low_angle',  emoji:'🦸', name:'低角度仰拍', note:'主角更有氣勢' },
   { id:'handheld',   emoji:'📹', name:'手持跟拍',   note:'微微震動，紀實感' }
 ];
 const CAMERA_MAP = Object.fromEntries(CAMERAS.map(c => [c.id, c]));
-function cameraZh(id){ const c = CAMERA_MAP[id] || CAMERA_MAP.auto; return c.emoji + ' ' + c.name; }
+function cameraZh(id){
+  if(id && typeof id === 'object'){
+    const mv = String(id.move || 'orbit');
+    const deg = (id.deg == null) ? '' : Math.round(Number(id.deg)) + '°';
+    const nm = { orbit:'環繞', turntable:'轉盤', dolly:'推拉', pan:'橫移', tilt:'上下搖', crane:'升降', low_angle:'低角度', handheld:'手持' }[mv] || mv;
+    return '🛠️ ' + nm + (deg ? ' ' + deg : '') + '（AI 自訂）';
+  }
+  const c = CAMERA_MAP[id] || CAMERA_MAP.auto; return c.emoji + ' ' + c.name;
+}
 
 /* 🏞 AI 自由場景積木：背景 kind ＋ 道具 props（可由 AI 任意組合，唔係固定 preset） */
 const SCENE_KINDS = [
@@ -1111,7 +1166,10 @@ const S = {
   s3dDecoded: null,   /* 解碼後嘅 SCOUT 3D 穿搭物件 */
   cast: [],           /* 主角以外嘅角色；每項 { section:'auto'|支部, skin:'auto'|'human'|'ai_robot', code:'S3D1_...' } */
   aiCast: [],         /* AI 回傳嘅 characters（同 cast 對位） */
-  director: 'ai',     /* ai = AI 每鏡自決場景＋運鏡 | cam = 我揀運鏡 | full = 我揀場景＋運鏡 */
+  director: 'ai',     /* 由下面三個開關自動計出嚟（保留俾舊程式碼／舊 draft 用） */
+  scriptMode: 'ai',   /* ai = 劇本完全由 AI 寫 | self = 我寫草稿，AI 只潤飾 */
+  sceneAI: true,      /* true = 場景完全由 AI 設計 | false = 我話事（固定場景） */
+  camAI: true,        /* true = 運鏡完全由 AI 導演 | false = 我自己揀 */
   camera: 'auto',     /* 全域運鏡（cam / full 模式使用） */
   fixedScene: 'story_arrival_meet', /* full 模式嘅固定場景 */
   voice: 'zh-HK-HiuMaanNeural',
@@ -1304,6 +1362,8 @@ function saveDraft(){
       storySection: S.storySection, actorSkin: S.actorSkin, charPreset: S.charPreset,
       aiSection: S.aiSection, aiActor: S.aiActor, aiCast: S.aiCast,
       cast: S.cast, director: S.director, camera: S.camera, fixedScene: S.fixedScene,
+      scriptMode: S.scriptMode, sceneAI: S.sceneAI, camAI: S.camAI,
+      scriptDraft: ($('f_script_draft') ? $('f_script_draft').value : ''),
       aspect: S.aspect, heroStyle: S.heroStyle, voice: S.voice, durPlan: S.durPlan
     }));
   }catch(e){}
@@ -1325,6 +1385,15 @@ function loadDraft(){
     if(Array.isArray(d.aiCast)) S.aiCast = d.aiCast;
     if(Array.isArray(d.cast)) S.cast = d.cast.map(c => ({ ...c, ref: null, refErr: '' }));
     if(d.director) S.director = d.director;
+    /* v3.13：三個獨立開關；舊 draft 只有 director，就由 director 反推 */
+    if(typeof d.sceneAI === 'boolean' && typeof d.camAI === 'boolean'){
+      S.sceneAI = d.sceneAI; S.camAI = d.camAI;
+    }else{
+      S.sceneAI = (S.director !== 'full');
+      S.camAI = (S.director === 'ai' || S.director === 'scene_self');
+    }
+    if(d.scriptMode === 'self' || d.scriptMode === 'ai') S.scriptMode = d.scriptMode;
+    if(d.scriptDraft && $('f_script_draft')) $('f_script_draft').value = d.scriptDraft;
     if(d.camera) S.camera = d.camera;
     if(d.fixedScene) S.fixedScene = d.fixedScene;
     if(d.aspect) S.aspect = d.aspect;
@@ -1602,18 +1671,42 @@ function presetDocBlock(allowUniform){
 
 function cameraDocBlock(){
   const lines = CAMERAS.filter(c => c.id !== 'auto').map((c, i) => `${i + 1}. "${c.id}" — ${c.note}`);
-  return `【可用運鏡 camera（必須從以下 ID 揀）】\n${lines.join('\n')}\n"auto" 只留畀你唔想特別設計嘅鏡頭（跟場景原本運鏡）。`;
+  return `【🎥 運鏡：你自己做導演（兩種寫法，任你揀）】
+
+A) 直接用 ID：
+${lines.join('\n')}
+
+B) 自己寫物件（推薦：可以轉足一圈睇袖章／背面，ID 做唔到嘅角度都得）：
+   {"move":"orbit","deg":360,"dir":"right","ease":"linear","dist":6.0,"height":1.6,"target_y":1.45,"fov":35}
+   {"move":"turntable","deg":360}      ← 角色自己喺轉盤轉，鏡頭定住
+   {"move":"dolly","from":8.0,"to":5.0}  ← 由 8 推到 5
+   {"move":"crane","from":1.9,"to":3.2}
+   {"move":"pan","deg":30,"dir":"left"}  {"move":"handheld","amp":0.03}
+
+· move：orbit（鏡頭繞）／turntable（人轉）／dolly（推拉）／pan（橫移）／tilt（上下搖）／crane（升降）／low_angle／handheld
+· deg：0–360；想睇背面＝180，零死角＝360；dir：left／right；ease：linear（均速，最似轉盤）／ease
+· 可順手改構圖：dist 2–12、height 0.6–3.5、target_y 0.8–2.2、fov 25–55
+· 每鏡亦可以寫 "turn": 360，叫角色自己轉（同 turntable 一樣，但唔改鏡頭）
+· 揀運鏡要配合劇情：講徽章／制服 → turntable_360 或 orbit_180；交代環境 → crane／pull_out；情緒 → push_in／low_angle
+· 全片至少 3 種唔同運鏡，相鄰兩鏡唔好一模一樣；"auto" 只留畀你唔想特別設計嘅鏡頭。`;
 }
 
+/* v3.13：劇本／場景／運鏡三樣獨立 —— 用戶想自己話事邊樣就鎖邊樣，其餘交 AI。 */
 function directorRule(){
-  if(S.director === 'full'){
-    const p = PRESET_MAP[S.fixedScene] || PRESETS[0];
-    return `【導演指示：我全權話事（一定要跟）】\n· 每一鏡嘅 preset 都必須係 "${p.id}"（${p.name}），唔需要輸出 scene。\n· 每一鏡嘅 camera 都必須係 "${S.camera}"（${cameraZh(S.camera)}）。`;
-  }
-  if(S.director === 'cam'){
-    return `【導演指示：場景交 AI，運鏡我話事（一定要跟）】\n· 每一鏡由你自由設計 scene（背景＋道具），跟劇情換景。\n· 每一鏡嘅 camera 都必須係 "${S.camera}"（${cameraZh(S.camera)}），唔准改。`;
-  }
-  return `【導演指示：AI 自動導演（場景＋運鏡都由你話事）】\n· 每一鏡由你兼任編劇＋美術指導：自己設計 scene，再揀最貼切嘅 camera。\n· 場景要隨劇情推進而變化（例如：地球準備 → 升空 → 太空 → 登陸月球），唔好全片同一個地方。\n· 全片至少用 3 種唔同運鏡；動作／情緒位用 push_in 或 low_angle，環境位用 pull_out 或 crane_up，對話可以用 orbit_left／orbit_right。`;
+  const p = PRESET_MAP[S.fixedScene] || PRESETS[0];
+  const sceneSelf = !S.sceneAI;
+  const camSelf = !S.camAI;
+  const sceneLine = sceneSelf
+    ? `· 每一鏡嘅 preset 都必須係 "${p.id}"（${p.name}），**唔需要輸出 scene**（場景由用戶話事）。`
+    : `· 每一鏡由你自由設計 scene（背景＋道具），跟劇情換景；場景要隨劇情推進而變化，唔好全片同一個地方。`;
+  const camLine = camSelf
+    ? `· 每一鏡嘅 camera 都必須係 "${S.camera}"（${cameraZh(S.camera)}），唔准改。`
+    : `· 運鏡由你設計：可以用 ID，亦可以自己寫物件（例如 {"move":"turntable","deg":360} 轉足一圈睇袖章）；全片至少 3 種，相鄰兩鏡唔好一樣。`;
+  const head = (sceneSelf && camSelf)
+    ? '【導演指示：場景＋運鏡我話事（一定要跟）】'
+    : (sceneSelf ? '【導演指示：場景我話事，運鏡交你】'
+      : (camSelf ? '【導演指示：場景交你，運鏡我話事】' : '【導演指示：AI 自動導演（場景＋運鏡都由你話事）】'));
+  return `${head}\n${sceneLine}\n${camLine}`;
 }
 
 function sceneDocBlock(){
@@ -1714,9 +1807,9 @@ ${charBlock}
   1. "narration"：畀香港廣東話語音引擎讀出嚟，唔好寫「旁白：」前綴，亦唔好加表情符號。
   2. "subtitle"：片底大字字幕，係金句／笑點，同 narration 唔同；每行 ≤ 12 字，最多兩行（用 \\n 分行）。
 
-${sceneDocBlock()}
+${S.sceneAI ? sceneDocBlock() : '【場景：用戶已鎖定固定場景，唔需要輸出 scene。】'}
 
-${cameraDocBlock()}
+${S.camAI ? cameraDocBlock() : '【運鏡：用戶已鎖定，每一鏡照下面「導演指示」嘅 camera 寫，唔准自己改。】'}
 
 ${directorRule()}`;
 
@@ -1751,13 +1844,24 @@ ${briefText || '（未填，請自行構思一個有驚喜嘅原創短故事）'
 · story_section：故事同童軍冇關就填 "casual"（便服，唔會著制服）；真係講童軍先填真實支部 key（grasshopper／cub／scout／sea_scout／air_scout／venture／leader）。
 · 唔准加任何產品／App／網站介紹或「功能示範」字眼。`;
 
+  /* v3.13：劇本「我寫」模式 —— 用戶草稿一行一鏡，AI 只潤飾唔改劇情 */
+  const draftLines = (S.scriptMode === 'self' && $('f_script_draft'))
+    ? String($('f_script_draft').value || '').split(/\r?\n/).map(t => t.trim()).filter(Boolean)
+    : [];
+  const scriptBlock = draftLines.length
+    ? `【✍️ 用戶自己寫嘅旁白草稿（最高優先，唔准改劇情）】\n`
+      + draftLines.map((l, i) => `  第 ${i + 1} 句：${l}`).join('\n')
+      + `\n· 必須輸出 ${draftLines.length} 鏡，次序同上面一模一樣。\n`
+      + `· 每鏡 narration ＝ 把對應嗰句潤飾成地道廣東話（可以修順、加語氣詞、控制在 28 字內），但**唔准改意思、唔准加新劇情、唔准少鏡**。\n`
+      + `· subtitle 由你按嗰句寫金句（每行 ≤ 12 字，最多兩行）。\n`
+    : '';
   const castSchema = `,
   "characters": [
     {"section": "${heroSec}", "actor_skin": "${actor}", "species": "human 或 cat/sheep/dog/rabbit/bear/fox/panda", "posture": "biped 或 quadruped（動物先用）", "outfit": {"style": "tee/hoodie/dress/spacesuit/armor/cape/raincoat", "top": "#RRGGBB", "bottom": "#RRGGBB", "accent": "#RRGGBB"}}${(S.cast && S.cast.length) ? `,
     {"section": "由你決定嘅角色請填真實支部 key", "actor_skin": "human 或 ai_robot", "species": "同上", "outfit": {"style": "...", "top": "#RRGGBB"}}` : ''}
   ]`;
 
-  const shotSchema = (S.director === 'full')
+  const shotSchema = (!S.sceneAI)
     ? `    {
       "preset": "${S.fixedScene}",
       "camera": "${S.camera}",
@@ -1766,7 +1870,7 @@ ${briefText || '（未填，請自行構思一個有驚喜嘅原創短故事）'
     }`
     : `    {
       "scene": {"objects": [{"shape": "sphere|ellipsoid|box|capsule|cylinder|ring", "pos": [x,y,z], "size": [...], "color": "#RRGGBB", "glow": 0, "anim": {"kind": "bob"}}], "sky": {"top": "#0A0E22", "bottom": "#2A2144"}, "floor": false, "framing": "wide", "float": true},
-      "camera": "上面運鏡 ID 之一",
+      "camera": "運鏡 ID 或者你自己寫嘅物件（例：{\"move\":\"turntable\",\"deg\":360}）",
       "narration": "地道香港廣東話口語旁白",
       "subtitle": "片底大字兩行短字幕（可用 \\n 換行）"
     }`;
@@ -1781,7 +1885,7 @@ ${briefText || '（未填，請自行構思一個有驚喜嘅原創短故事）'
 ${shotSchema}
   ]
 }
-請確保 shots 數量落喺 ${plan.minShots} 至 ${plan.maxShots} 鏡之間。${(S.cast && S.cast.length) ? `\n"characters" 陣列長度必須係 ${S.cast.length + 1}（第一位主角，其餘順序對應角色 2–${S.cast.length + 1}）。` : ''}`;
+${scriptBlock ? `**必須剛好 ${draftLines.length} 鏡**，次序同用戶草稿一模一樣；narration ＝ 潤飾嗰句，唔准加新劇情。` : `請確保 shots 數量落喺 ${plan.minShots} 至 ${plan.maxShots} 鏡之間。`}${(S.cast && S.cast.length) ? `\n"characters" 陣列長度必須係 ${S.cast.length + 1}（第一位主角，其餘順序對應角色 2–${S.cast.length + 1}）。` : ''}`;
 
   const rawCtx = (mode === 'ai' && window.__URL_CTX)
     ? `【參考資料（只作世界觀參考，唔好照抄廣告）】\n${window.__URL_CTX}\n`
@@ -1791,11 +1895,12 @@ ${shotSchema}
     ? `【用戶指定場景／世界觀（最高優先，必須照住做）】\n${sceneHint}\n→ 將上面描述翻譯成 scene.objects 嘅形狀、顏色、位置；唔好無視，亦唔好夾硬換返營地。\n`
     : '';
 
+  const scriptInject = scriptBlock ? `\n\n${scriptBlock}` : '';
   if(mode === 'manual'){
-    return `${common}\n\n${storyRules}\n\n${sceneHintBlock}旁白語氣：${tone}\n請跟足我寫嘅大綱脈絡，執靚地道廣東話旁白＋片底字幕，並為每鏡設計最貼切嘅 scene 同 camera。\n\n${rawCtx}${jsonBlock}`;
+    return `${common}\n\n${storyRules}${scriptInject}\n\n${sceneHintBlock}旁白語氣：${tone}\n請跟足我寫嘅大綱脈絡，執靚地道廣東話旁白＋片底字幕，並為每鏡設計最貼切嘅 scene 同 camera。\n\n${rawCtx}${jsonBlock}`;
   }
 
-  return `${common}\n\n${storyRules}\n\n${sceneHintBlock}${rawCtx}${jsonBlock}`;
+  return `${common}\n\n${storyRules}${scriptInject}\n\n${sceneHintBlock}${rawCtx}${jsonBlock}`;
 }
 
 /* 🧩 AI 自由場景：唔係名單，係 AI 用引擎基本形狀砌出嚟 */
@@ -2034,8 +2139,18 @@ function parseStoryJson(raw, allowUniform){
       }
       const nar = String(sh.narration || sh.subtitle || '').replace(/^旁白[:：]\s*/, '').trim();
       const sub = String(sh.subtitle || nar).trim();
-      const camRaw = String(sh.camera || '').trim();
-      const cam = CAMERA_MAP[camRaw] ? camRaw : 'auto';
+      /* v3.13：AI 可以自己寫運鏡物件（{"move":"orbit","deg":360}）—— 原樣保留，唔可以變字串 */
+      let cam = 'auto';
+      if(sh.camera && typeof sh.camera === 'object' && !Array.isArray(sh.camera)){
+        const mv = String(sh.camera.move || sh.camera.kind || '').toLowerCase();
+        if(mv && mv !== 'auto'){
+          cam = Object.assign({}, sh.camera, { move: mv });
+          if(cam.deg != null) cam.deg = Math.max(0, Math.min(1080, Number(cam.deg) || 0));
+        }
+      }else{
+        const camRaw = String(sh.camera || '').trim();
+        cam = CAMERA_MAP[camRaw] ? camRaw : 'auto';
+      }
       return {
         preset: fallbackStory(p),
         duration: scene ? 3.0 : (PRESET_MAP[p] ? PRESET_MAP[p].defDur : 3.0),
@@ -2043,7 +2158,12 @@ function parseStoryJson(raw, allowUniform){
         scene,
         sceneFallback: !(scene && scene.objects && scene.objects.length),
         narration: nar || '故事開始，齊齊出發。',
-        subtitle: sub || nar
+        subtitle: sub || nar,
+        ...(() => {
+          const t = Number(sh.turn);
+          return (sh.turn != null && Number.isFinite(t) && t !== 0)
+            ? { turn: Math.max(-720, Math.min(720, t)) } : {};
+        })()
       };
     });
     const cast = Array.isArray(j.characters)
@@ -2140,15 +2260,15 @@ async function doStory(mode){
     const missingScenes = S.shots.filter(sh => !(sh.scene && sh.scene.objects && sh.scene.objects.length)).length;
     const sceneKinds = new Set(S.shots.map(sh => sh.scene && sh.scene.objects && sh.scene.objects.length ? JSON.stringify(sh.scene.objects) : 'none'));
     S.sceneAudit = { missing: missingScenes, unique: sceneKinds.size - (sceneKinds.has('none') ? 1 : 0), total: S.shots.length };
-    /* 用戶揀咗「我話事」：AI 嘅場景／運鏡唔可以蓋過用戶設定 */
-    if(S.director === 'cam'){
+    /* 用戶鎖咗邊樣，AI 就唔可以蓋過邊樣（劇本／場景／運鏡三樣獨立） */
+    if(!S.camAI){
       S.shots.forEach(sh => { sh.cameraBackup = sh.camera; sh.camera = 'auto'; });
-    }else if(S.director === 'full'){
+    }
+    if(!S.sceneAI){
       const fp = PRESET_MAP[S.fixedScene] || PRESETS[0];
       S.shots.forEach(sh => {
         if(sh.scene) sh.sceneBackup = sh.scene;
-        sh.cameraBackup = sh.camera;
-        sh.preset = fp.id; sh.duration = fp.defDur; sh.camera = 'auto'; delete sh.scene;
+        sh.preset = fp.id; sh.duration = fp.defDur; delete sh.scene;
       });
     }
     if(parsed.series_badge){
@@ -2410,12 +2530,15 @@ function buildEpisodeSpec(){
     bgm_mood: 'comedy_to_hero',
     /* 目標片長（秒）：runner 會用嚟核對實際長度，超標會大大聲提醒你 */
     target_sec: (DUR_MAP[S.durPlan] || DURATION_PLANS[0]).sec,
+    /* v3.13：runner 喺配音之前就按目標剪（"warn" = 只警告，唔剪） */
+    fit_length: 'trim',
     shots: S.shots.map(sh => {
-      const p = (S.director === 'full' && PRESET_MAP[S.fixedScene])
+      const p = (!S.sceneAI && PRESET_MAP[S.fixedScene])
         ? S.fixedScene
         : (PRESET_MAP[sh.preset] ? sh.preset : 'story_arrival_meet');
-      let cam = (sh.camera && CAMERA_MAP[sh.camera]) ? sh.camera : 'auto';
-      if(S.director !== 'ai' && cam === 'auto') cam = S.camera;
+      /* 運鏡可能係 ID 字串，亦可能係 AI 自己寫嘅物件（{"move":"turntable","deg":360}） */
+      let cam = (sh.camera && (typeof sh.camera === 'object' || CAMERA_MAP[sh.camera])) ? sh.camera : 'auto';
+      if(!S.camAI && cam === 'auto') cam = S.camera;
       const nar = String(sh.narration || '').trim();
       const sub = String(sh.subtitle || nar).trim();
       const compact = PRESET_MAP[p] ? PRESET_MAP[p].defDur : 3.0;
@@ -2423,7 +2546,7 @@ function buildEpisodeSpec(){
          所以你喺下面見到嘅「預估秒數」就係出片長度，唔會再 30 秒變 54 秒。 */
       const dur = S.voice === 'none' ? compact : estimateShotSec(nar, compact);
       let sc = sh.scene ? normSceneClient(sh.scene) : null;
-      if(S.director === 'full') sc = null;
+      if(!S.sceneAI) sc = null;
       const out = {
         preset: p,
         duration: dur,
@@ -2433,6 +2556,12 @@ function buildEpisodeSpec(){
         narration: nar
       };
       if(sc) out.scene = sc;
+      /* v3.13：逐鏡 turn（角色自己轉）— AI 寫幾多度就轉幾多度 */
+      if(sh.turn && typeof sh.turn === 'object'){
+        out.turn = sh.turn;
+      }else if(sh.turn != null && sh.turn !== '' && Number(sh.turn) !== 0){
+        out.turn = Number(sh.turn);
+      }
       return out;
     })
   };
@@ -2669,8 +2798,12 @@ function updateContextHints(){
   const p = DUR_MAP[S.durPlan] || DURATION_PLANS[0];
   const actorZh = resolvedActor() === 'ai_robot' ? ' · AI 機械人' : '';
   const castN = 1 + (S.cast || []).length;
-  const dirZh = S.director === 'ai' ? ' · AI 導演' : (S.director === 'cam' ? ' · 固定運鏡' : ' · 固定場景＋運鏡');
-  $('aiContextHint').textContent = `目標 ~${p.sec}s (${p.minShots}–${p.maxShots} 鏡) · ${sectionZh(resolvedSection())}${actorZh} · 👥 ${castN} 人${dirZh}` + (S.s3dDecoded ? ' · 穿搭碼 ✓' : '');
+  syncDirector();
+  const dirZh = (S.sceneAI && S.camAI) ? ' · AI 導演'
+    : (!S.sceneAI && !S.camAI ? ' · 固定場景＋運鏡'
+      : (!S.camAI ? ' · 固定運鏡' : ' · 固定場景'));
+  const scriptZh = S.scriptMode === 'self' ? ' · 我寫劇本' : '';
+  $('aiContextHint').textContent = `目標 ~${p.sec}s (${p.minShots}–${p.maxShots} 鏡) · ${sectionZh(resolvedSection())}${actorZh} · 👥 ${castN} 人${dirZh}${scriptZh}` + (S.s3dDecoded ? ' · 穿搭碼 ✓' : '');
 }
 
 /* 純故事模式 / 專案模式 提示條 */
@@ -2946,23 +3079,33 @@ function renderDirectorOptions(){
   }
 }
 
+/* v3.13：劇本／場景／運鏡三樣獨立。S.director 由三個開關自動計出嚟（舊程式碼照用）。 */
+function syncDirector(){
+  if(S.sceneAI && S.camAI) S.director = 'ai';
+  else if(S.sceneAI && !S.camAI) S.director = 'cam';
+  else if(!S.sceneAI && !S.camAI) S.director = 'full';
+  else S.director = 'scene_self';
+  return S.director;
+}
+
 function renderDirector(){
-  const d = $('f_director');
-  if(!d) return;
   renderDirectorOptions();
-  d.value = S.director;
+  syncDirector();
+  if($('f_script')) $('f_script').value = S.scriptMode;
+  if($('f_scene_mode')) $('f_scene_mode').value = S.sceneAI ? 'ai' : 'self';
+  if($('f_cam_mode')) $('f_cam_mode').value = S.camAI ? 'ai' : 'self';
   $('f_camera').value = S.camera;
   $('f_scene').value = S.fixedScene;
-  $('directorExtra').hidden = (S.director === 'ai');
-  $('scenePickWrap').hidden = (S.director !== 'full');
+  $('scriptDraftWrap').hidden = (S.scriptMode !== 'self');
+  $('directorExtra').hidden = (S.sceneAI && S.camAI);
+  $('cameraPickWrap').hidden = S.camAI;
+  $('scenePickWrap').hidden = S.sceneAI;
   const hint = $('directorHint');
-  if(S.director === 'ai'){
-    hint.innerHTML = 'AI 會按劇情幫<b>每一鏡</b>揀最合適嘅童軍場景同運鏡；出咗劇本之後，你仍然可以喺下面逐鏡改場景／運鏡。';
-  }else if(S.director === 'cam'){
-    hint.innerHTML = `場景交 AI 決定，但全片會用 <b>${esc(cameraZh(S.camera))}</b> 運鏡（逐鏡 dropdown 可以個別覆蓋）。`;
-  }else{
-    hint.innerHTML = `全片固定用 <b>${esc((PRESET_MAP[S.fixedScene] || PRESETS[0]).name)}</b> ＋ <b>${esc(cameraZh(S.camera))}</b>。`;
-  }
+  const parts = [];
+  parts.push(S.scriptMode === 'self' ? '📝 <b>劇本：你寫</b>（AI 只潤飾你嘅旁白草稿）' : '📝 劇本：<b>完全由 AI 寫</b>');
+  parts.push(S.sceneAI ? '🏞️ 場景：<b>AI 每鏡自己砌</b>' : `🏞️ 場景：<b>${esc((PRESET_MAP[S.fixedScene] || PRESETS[0]).name)}</b> 固定`);
+  parts.push(S.camAI ? '🎥 運鏡：<b>AI 自己作</b>（可以寫 360°／轉盤度數）' : `🎥 運鏡：<b>${esc(cameraZh(S.camera))}</b> 固定`);
+  hint.innerHTML = parts.join('　·　') + '<br>出咗劇本之後，你仍然可以喺下面逐鏡改場景／運鏡。';
 }
 
 function renderUniforms(){
@@ -3031,7 +3174,10 @@ function renderShotsEditor(){
     ).join('');
     const opts = `<optgroup label="童軍故事場景">${storyOpts}</optgroup><optgroup label="制服／徽章示範">${uniOpts}</optgroup>`;
     const curCam = (sh.camera && CAMERA_MAP[sh.camera]) ? sh.camera : 'auto';
-    const camOpts = CAMERAS.map(c => `<option value="${c.id}" ${c.id === curCam ? 'selected' : ''}>${c.emoji} ${esc(c.name)}</option>`).join('');
+    const camOpts = (sh.camera && typeof sh.camera === 'object')
+      ? `<option value="__ai" selected>🛠️ ${esc(cameraZh(sh.camera))}</option>`
+        + CAMERAS.map(c => `<option value="${c.id}">${c.emoji} ${esc(c.name)}</option>`).join('')
+      : CAMERAS.map(c => `<option value="${c.id}" ${c.id === curCam ? 'selected' : ''}>${c.emoji} ${esc(c.name)}</option>`).join('');
     return `
       <div class="pagecard" data-idx="${idx}">
         <div class="ph">
@@ -3055,6 +3201,17 @@ function renderShotsEditor(){
               <button class="btn sm js-scene-ai">🎨 叫 AI 用呢段描述重畫場景</button>
               <button class="btn sm js-scene-clear" ${sh.scene ? '' : 'disabled'} title="清走呢一鏡嘅 AI 場景，改回用 preset">🧹 清走場景</button>
               <span class="mini js-scene-note">${sh.scene ? '場景會寫入 CMD payload' : '打描述 → AI 砌 objects → 入 CMD'}</span>
+            </div>
+          </div>
+          <div class="vo-row">
+            <div class="vo-lbl">
+              <span>🎡 角色轉身（度數：360＝轉一圈俾你睇齊袖章同背面，留空＝唔轉）</span>
+              <span>AI 都可以自己寫 "turn"</span>
+            </div>
+            <div style="display:flex;gap:8px;align-items:center">
+              <input class="vo-in js-turn" type="number" min="-720" max="720" step="15"
+                     style="max-width:120px" value="${sh.turn == null ? '' : esc(String(sh.turn))}" placeholder="0">
+              <span class="mini">正數＝順時針；同運鏡 turntable 一樣效果，但只轉人、唔動鏡。</span>
             </div>
           </div>
           <div class="vo-row">
@@ -3115,9 +3272,18 @@ function renderShotsEditor(){
       showToast('🧹 已清走第 ' + (idx + 1) + ' 鏡嘅 AI 場景');
     });
     card.querySelector('.js-cam').addEventListener('change', async e => {
-      S.shots[idx].camera = e.target.value;
+      if(e.target.value !== '__ai') S.shots[idx].camera = e.target.value;
       await refreshAllOutputs();
     });
+    const turnEl = card.querySelector('.js-turn');
+    if(turnEl){
+      turnEl.addEventListener('input', async e => {
+        const v = Number(String(e.target.value || '').trim());
+        if(!e.target.value.trim() || !Number.isFinite(v) || v === 0) delete S.shots[idx].turn;
+        else S.shots[idx].turn = Math.max(-720, Math.min(720, v));
+        await refreshAllOutputs();
+      });
+    }
     card.querySelector('.js-nar').addEventListener('input', async e => {
       S.shots[idx].narration = e.target.value;
       await refreshAllOutputs();
@@ -3168,8 +3334,8 @@ function renderPreviewAndStats(spec){
 
   $('stage').innerHTML = spec.shots.map((sh, i) => {
     const p = PRESET_MAP[sh.preset] || PRESETS[0];
-    const camId = (sh.camera && sh.camera !== 'auto') ? sh.camera : (S.director !== 'ai' ? S.camera : 'auto');
-    const camObj = CAMERA_MAP[camId] || CAMERA_MAP.auto;
+    const camId = (sh.camera && sh.camera !== 'auto') ? sh.camera : (!S.camAI ? S.camera : 'auto');
+    const camObj = (camId && typeof camId === 'object') ? { emoji: '🛠️', name: cameraZh(camId).replace(/^🛠️ /, '') } : (CAMERA_MAP[camId] || CAMERA_MAP.auto);
     const sceneLabel = (sh.scene && sh.scene.objects && sh.scene.objects.length)
       ? esc(sceneSummary(sh.scene))
       : `⚠️ preset（AI 未出場景）`;
@@ -3355,26 +3521,54 @@ function bindEvents(){
     $('f_wm').addEventListener('change', () => { refreshAllOutputs(); });
   }
 
-  /* 🎥 導演模式：AI 自決 / 我揀運鏡 / 我全權話事 */
-  $('f_director').addEventListener('change', async () => {
-    S.director = $('f_director').value || 'ai';
-    /* 唔會再改寫逐鏡 preset／camera：切返 AI 導演時原本設定仍然喺度 */
-    if(S.director !== 'full'){
-      S.shots.forEach(sh => { if(!sh.scene && sh.sceneBackup){ sh.scene = sh.sceneBackup; delete sh.sceneBackup; } });
-    }
-    if(S.director === 'ai'){
-      S.shots.forEach(sh => { if(sh.cameraBackup){ sh.camera = sh.cameraBackup; delete sh.cameraBackup; } });
-    }
-    renderDirector();
-    renderShotsEditor();
-    updateContextHints();
-    await refreshAllOutputs();
-    showToast(S.director === 'ai' ? '🎬 已交畀 AI 做導演' : (S.director === 'cam' ? '🎥 已鎖定運鏡，場景交 AI' : '🎬 已鎖定場景＋運鏡'));
-  });
+  /* 🎬 三個獨立開關：劇本 / 場景 / 運鏡 */
+  if($('f_script')){
+    $('f_script').addEventListener('change', async () => {
+      S.scriptMode = ($('f_script').value === 'self') ? 'self' : 'ai';
+      renderDirector();
+      updateContextHints();
+      await refreshAllOutputs();
+      showToast(S.scriptMode === 'self' ? '✍️ 劇本：你寫，AI 幫你潤飾' : '🤖 劇本：完全交 AI');
+    });
+  }
+  if($('f_script_draft')){
+    $('f_script_draft').addEventListener('input', () => {
+      const n = String($('f_script_draft').value || '').split(/\r?\n/).filter(t => t.trim()).length;
+      if($('f_script_draft').nextElementSibling && n){
+        $('f_script_draft').nextElementSibling.textContent = `已寫 ${n} 句 → 生成時會出 ${n} 鏡，AI 只潤飾，唔會改你嘅劇情。`;
+      }
+    });
+  }
+  if($('f_scene_mode')){
+    $('f_scene_mode').addEventListener('change', async () => {
+      S.sceneAI = ($('f_scene_mode').value !== 'self');
+      if(S.sceneAI){
+        S.shots.forEach(sh => { if(!sh.scene && sh.sceneBackup){ sh.scene = sh.sceneBackup; delete sh.sceneBackup; } });
+      }
+      renderDirector();
+      renderShotsEditor();
+      updateContextHints();
+      await refreshAllOutputs();
+      showToast(S.sceneAI ? '🏞️ 場景：已交畀 AI 每鏡設計' : '🏞️ 場景：已鎖定固定場景');
+    });
+  }
+  if($('f_cam_mode')){
+    $('f_cam_mode').addEventListener('change', async () => {
+      S.camAI = ($('f_cam_mode').value !== 'self');
+      if(S.camAI){
+        S.shots.forEach(sh => { if(sh.cameraBackup){ sh.camera = sh.cameraBackup; delete sh.cameraBackup; } });
+      }
+      renderDirector();
+      renderShotsEditor();
+      updateContextHints();
+      await refreshAllOutputs();
+      showToast(S.camAI ? '🎥 運鏡：已交畀 AI 自己導演' : '🎥 運鏡：已鎖定你自己揀嘅運鏡');
+    });
+  }
 
   $('f_camera').addEventListener('change', async () => {
     S.camera = $('f_camera').value || 'auto';
-    if(S.director !== 'ai'){
+    if(!S.camAI){
       S.shots.forEach(sh => { sh.camera = 'auto'; });
       renderShotsEditor();
     }
@@ -3385,7 +3579,7 @@ function bindEvents(){
 
   $('f_scene').addEventListener('change', async () => {
     S.fixedScene = $('f_scene').value || 'story_arrival_meet';
-    if(S.director === 'full'){
+    if(!S.sceneAI){
       const fp = PRESET_MAP[S.fixedScene] || PRESETS[0];
       S.shots.forEach(sh => { sh.preset = fp.id; sh.duration = fp.defDur; });
       renderShotsEditor();
@@ -3468,6 +3662,9 @@ function bindEvents(){
     ];
     S.aiCast = [];
     S.director = 'ai';
+    S.scriptMode = 'ai';
+    S.sceneAI = true;
+    S.camAI = true;
     S.camera = 'auto';
     S.fixedScene = 'story_arrival_meet';
     $('f_series').value = S.seriesBadge;
@@ -3549,7 +3746,17 @@ async function runSelfTest(){
   checks.push(['AI 自由場景 primitives', SCENE_KINDS.length === 11 && BP_SHAPES.length === 6 && !!normSceneClient({objects:[{shape:'ring',size:[1,0.1]}]})]);
   checks.push(['支部／主角入 spec', !!specProbe.story_section && !!specProbe.actor_skin]);
   checks.push(['便服模式（唔著制服）', normSectionKey('便服') === 'casual' && !!SECTION_MAP.casual]);
-  checks.push(['11 種運鏡', CAMERAS.length === 11]);
+  checks.push(['15 種運鏡（含 360）', CAMERAS.length === 15 && !!CAMERA_MAP.orbit_360 && !!CAMERA_MAP.turntable_360]);
+  checks.push(['AI 可以自訂運鏡度數', cameraZh({move:'turntable',deg:360}).includes('360') && cameraZh({move:'orbit',deg:180}).includes('環繞')]);
+  checks.push(['劇本／場景／運鏡三個獨立開關', !!($('f_script') && $('f_scene_mode') && $('f_cam_mode'))]);
+  checks.push(['自訂運鏡入 spec', (function(){
+    const bk = S.shots[0].camera;
+    S.shots[0].camera = {move:'turntable', deg:360};
+    const ok = !!(buildEpisodeSpec().shots[0].camera && buildEpisodeSpec().shots[0].camera.move === 'turntable');
+    S.shots[0].camera = bk;
+    return ok;
+  })()]);
+  checks.push(['片長鎖定指令入 spec', buildEpisodeSpec().fit_length === 'trim']);
   checks.push(['逐鏡運鏡入 spec', !!specProbe.shots[0].camera]);
   checks.push(['多角色陣容功能', typeof buildCharacters === 'function' && typeof renderCastEditor === 'function']);
   checks.push(['右下角水印入指令', !!(specProbe.watermark && specProbe.watermark.text === '© SCOUT SYSTEM')]);

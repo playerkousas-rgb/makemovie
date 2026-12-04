@@ -1718,9 +1718,11 @@ def draw_scout_figure(
                 rot=R,
                 roughness=0.46,
             )
+            # v3.13：戴帽時後腦頭髮要蓋到髮腳 —— 360°／轉盤鏡頭會轉到背面，
+            # 舊版（0.97／0.80）由後面望落係一塊浮喺頭皮上面嘅深色橢圓，似一個洞。
             sc.add_ellipsoid(
-                W(0.0, head_cy + head_hh * (0.03 if wear_hat else 0.22), hz - 1.5),
-                (S_cm(head_hw * (0.97 if wear_hat else 1.12)), S_cm(head_hh * (0.80 if wear_hat else 1.02)), S_cm(head_hd * (0.99 if wear_hat else 1.04))),
+                W(0.0, head_cy - head_hh * (0.08 if wear_hat else -0.22), hz - 1.5),
+                (S_cm(head_hw * (1.00 if wear_hat else 1.12)), S_cm(head_hh * (1.02 if wear_hat else 1.02)), S_cm(head_hd * (1.02 if wear_hat else 1.04))),
                 COL["hair_dark"],
                 rot=R,
                 roughness=0.44,
