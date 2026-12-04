@@ -96,8 +96,14 @@ PRESET_CATALOG: Dict[str, str] = {
     "dual_salute_praise": "方塊＋波波童軍齊敬三指禮・領袖豎拇指大讚（綠 ✓）",
 }
 
-# 運鏡（Camera move）目錄：可以交畀 AI 每鏡自己揀，也可以由用戶固定一個。
-# `auto` = 跟隨場景 preset 原本嘅運鏡；其餘會喺 preset 機位之上再加一層鏡頭運動。
+# ── 🎥 運鏡語言（v3.13）───────────────────────────────────────────────
+# 舊版只有 11 個固定 ID，360° 根本講唔到（orbit 最多 14°），AI 想「轉一圈睇背面」
+# 都冇語法可用。而家兩種寫法都收，舊 spec 一字不改照用：
+#   1. ID 字串： "push_in" / "orbit_360" / "turntable_360" …
+#   2. 物件：AI 自己寫度數（推薦）
+#      {"move":"orbit","deg":360,"dir":"right","ease":"linear",
+#       "dist":6.0,"height":1.6,"target_y":1.45,"fov":35,"start_deg":-20}
+#      {"move":"turntable","deg":360}   ← 人喺轉盤轉，鏡頭定住（睇袖章／背面）
 CAMERA_CATALOG: Dict[str, str] = {
     "auto": "跟隨場景預設運鏡（AI／場景原生）",
     "push_in": "慢推近：鏡頭慢慢靠近主角",
@@ -105,11 +111,33 @@ CAMERA_CATALOG: Dict[str, str] = {
     "pan_left": "向左橫移：鏡頭平移到左邊",
     "pan_right": "向右橫移：鏡頭平移到右邊",
     "tilt_up": "上搖：由身體慢慢搖上天空／臉",
-    "orbit_left": "環繞左轉：圍住主角轉向左",
-    "orbit_right": "環繞右轉：圍住主角轉向右",
+    "orbit_left": "環繞左轉 60°：圍住主角轉向左",
+    "orbit_right": "環繞右轉 60°：圍住主角轉向右",
+    "orbit_180": "環繞半圈 180°：轉到主角背面",
+    "orbit_360": "環繞一圈 360°：背景轉、人企定",
+    "turntable_180": "轉盤半圈 180°：人轉，鏡頭定（睇背面旅章）",
+    "turntable_360": "轉盤一圈 360°：人轉，鏡頭定（袖章＋背面零死角）",
     "crane_up": "升高俯瞰：鏡頭慢慢升起",
     "low_angle": "低角度仰拍：主角更有氣勢",
     "handheld": "手持跟拍：微微震動，紀實感",
+}
+
+# 物件式運鏡支援嘅 move 名（AI 自由寫，唔限 ID）
+CAMERA_MOVES: Dict[str, str] = {
+    "orbit": "鏡頭繞住主角轉（deg 0–360，dir left/right，可加 dist／height／target_y／fov）",
+    "turntable": "主角自己喺轉盤轉（deg 0–360，鏡頭唔動）",
+    "dolly": "推近／拉遠（amount 正＝近、負＝遠；或者 from／to 絕對距離）",
+    "pan": "橫移（amount，或者 deg 換算成距離）",
+    "tilt": "上下搖（amount＋aim）",
+    "crane": "升高（amount，或者 from／to 高低）",
+    "low_angle": "低角度（固定仰拍）",
+    "handheld": "手持震動（amp）",
+}
+_CAMERA_MOVE_ALIASES: Dict[str, str] = {
+    "circle": "orbit", "around": "orbit", "繞": "orbit", "環繞": "orbit",
+    "turn": "turntable", "spin": "turntable", "rotate": "turntable", "轉": "turntable", "轉盤": "turntable",
+    "zoom": "dolly", "push": "dolly", "pull": "dolly", "dolly": "dolly",
+    "rise": "crane", "elevate": "crane", "shake": "handheld",
 }
 
 _CAMERA_ALIASES: Dict[str, str] = {
@@ -121,22 +149,97 @@ _CAMERA_ALIASES: Dict[str, str] = {
     "panleft": "pan_left", "left": "pan_left", "左移": "pan_left", "左搖": "pan_left",
     "panright": "pan_right", "right": "pan_right", "右移": "pan_right", "右搖": "pan_right",
     "tiltup": "tilt_up", "up": "tilt_up", "上搖": "tilt_up", "仰": "tilt_up",
-    "orbitleft": "orbit_left", "circleleft": "orbit_left", "左環繞": "orbit_left",
-    "orbitright": "orbit_right", "circleright": "orbit_right", "右環繞": "orbit_right",
+    "orbitleft": "orbit_left", "circleleft": "orbit_left", "左環繞": "orbit_left", "向左轉": "orbit_left",
+    "orbitright": "orbit_right", "circleright": "orbit_right", "右環繞": "orbit_right", "向右轉": "orbit_right",
+    "orbit180": "orbit_180", "orbit360": "orbit_360", "orbitfull": "orbit_360",
+    "turntable": "turntable_360", "turntable180": "turntable_180", "turntable360": "turntable_360",
+    "轉盤": "turntable_360", "轉一圈": "turntable_360", "轉360": "turntable_360",
     "crane": "crane_up", "rise": "crane_up", "升高": "crane_up", "俯瞰": "crane_up",
     "low": "low_angle", "lowangle": "low_angle", "仰拍": "low_angle", "低角度": "low_angle",
     "handheld": "handheld", "hand": "handheld", "shake": "handheld", "手持": "handheld",
 }
 
+# 舊 ID → 物件參數（舊片觀感盡量一樣；只有 orbit 由 14° 加大到 60°，因為 14° 根本睇唔出）
+_CAMERA_PRESETS: Dict[str, Dict[str, Any]] = {
+    "push_in": {"move": "dolly", "amount": 0.62},
+    "pull_out": {"move": "dolly", "amount": -0.78},
+    "pan_left": {"move": "pan", "amount": 0.55, "dir": "left"},
+    "pan_right": {"move": "pan", "amount": 0.55, "dir": "right"},
+    "tilt_up": {"move": "tilt", "amount": 0.28, "aim": 0.80},
+    "orbit_left": {"move": "orbit", "deg": 60.0, "dir": "left"},
+    "orbit_right": {"move": "orbit", "deg": 60.0, "dir": "right"},
+    "orbit_180": {"move": "orbit", "deg": 180.0, "dir": "right"},
+    "orbit_360": {"move": "orbit", "deg": 360.0, "dir": "right", "ease": "linear"},
+    "turntable_180": {"move": "turntable", "deg": 180.0, "dir": "right"},
+    "turntable_360": {"move": "turntable", "deg": 360.0, "dir": "right", "ease": "linear"},
+    "crane_up": {"move": "crane", "amount": 0.78, "push": -0.28, "aim": 0.10},
+    "low_angle": {"move": "low_angle"},
+    "handheld": {"move": "handheld"},
+}
 
-def _norm_camera(value: Any) -> str:
-    """Map loose AI / user camera wording (e.g. '慢推近', 'push') to a camera key."""
+
+def _num(value: Any, default: float, lo: float, hi: float) -> float:
+    try:
+        v = float(value)
+    except (TypeError, ValueError):
+        return default
+    if v != v:  # NaN
+        return default
+    return float(max(lo, min(hi, v)))
+
+
+def _norm_camera_obj(raw: Dict[str, Any]) -> Any:
+    """把 AI 自由寫嘅 camera 物件整理成引擎識嘅形狀（唔識就 fallback auto）。"""
+    move = str(raw.get("move") or raw.get("kind") or raw.get("type") or raw.get("name") or "").strip().lower()
+    if not move:
+        return "auto"
+    move = _CAMERA_MOVE_ALIASES.get(move, move)
+    if move not in CAMERA_MOVES:
+        # 例如 {"move":"orbit_right","deg":360} 呢類「ID + 加碼」寫法
+        mapped = _CAMERA_ALIASES.get(move.replace("_", ""), _CAMERA_ALIASES.get(move, ""))
+        if isinstance(mapped, str) and mapped in _CAMERA_PRESETS:
+            out = dict(_CAMERA_PRESETS[mapped])
+            if "deg" in raw and out.get("move") in ("orbit", "turntable"):
+                out["deg"] = _num(raw.get("deg"), out.get("deg", 60.0), 0.0, 1080.0)
+            return out
+        return "auto"
+    out: Dict[str, Any] = {"move": move}
+    if "deg" in raw:
+        out["deg"] = _num(raw.get("deg"), 180.0, 0.0, 1080.0)
+    direction = str(raw.get("dir") or raw.get("direction") or "right").strip().lower()
+    out["dir"] = "left" if direction in ("left", "ccw", "counter", "anticlockwise", "左") else "right"
+    ease = str(raw.get("ease") or "ease").strip().lower()
+    out["ease"] = "linear" if ease.startswith("lin") or ease in ("constant", "even", "均速") else "ease"
+    for key, lo, hi in (
+        ("dist", 0.8, 24.0),
+        ("height", 0.2, 6.0),
+        ("target_y", 0.2, 2.6),
+        ("fov", 18.0, 70.0),
+        ("start_deg", -720.0, 720.0),
+        ("from", -24.0, 24.0),
+        ("to", -24.0, 24.0),
+        ("amount", -12.0, 12.0),
+        ("amp", 0.0, 0.4),
+        ("aim", 0.0, 3.0),
+        ("push", -2.0, 2.0),
+    ):
+        if key in raw:
+            out[key] = _num(raw.get(key), 0.0, lo, hi)
+    return out
+
+
+def _norm_camera(value: Any) -> Any:
+    """Map loose AI / user camera wording to a camera id or a normalised dict."""
+    if isinstance(value, dict):
+        return _norm_camera_obj(value)
     if value is None:
         return "auto"
     key = re.sub(r"[\s\-]+", "_", str(value).strip().lower())
     if not key:
         return "auto"
     if key in CAMERA_CATALOG:
+        return key
+    if key in _CAMERA_PRESETS:
         return key
     compact = key.replace("_", "")
     if compact in CAMERA_CATALOG:
@@ -145,13 +248,23 @@ def _norm_camera(value: Any) -> str:
         return _CAMERA_ALIASES[key]
     if compact in _CAMERA_ALIASES:
         return _CAMERA_ALIASES[compact]
-    # 中文自由描述（例：「慢推近」「向左橫移」「升高俯瞰」）
+    if compact in _CAMERA_PRESETS:
+        return compact
+    # 中文／英文自由描述（例：「慢推近」「向左橫移」「360度環繞」「轉盤轉一圈」）
+    if "轉盤" in key or "turntable" in key or "spin" in key or "轉一圈" in key:
+        return "turntable_360"
+    if "360" in key or "一圈" in key or "full" in key:
+        if "人" in key or "角色" in key or "turn" in key:
+            return "turntable_360"
+        return "orbit_360"
+    if "180" in key or "半圈" in key:
+        return "orbit_180"
+    if "環繞" in key or "orbit" in key or "繞" in key:
+        return "orbit_left" if ("左" in key or "left" in key) else "orbit_right"
     if "推" in key or "push" in key or "dolly" in key and "out" not in key:
         return "push_in"
     if "拉" in key or "pull" in key:
         return "pull_out"
-    if "環繞" in key or "orbit" in key:
-        return "orbit_left" if ("左" in key or "left" in key) else "orbit_right"
     if "左" in key:
         return "pan_left"
     if "右" in key:
@@ -165,6 +278,48 @@ def _norm_camera(value: Any) -> str:
     if "手持" in key or "hand" in key:
         return "handheld"
     return "auto"
+
+
+def _camera_move_dict(value: Any) -> Optional[Dict[str, Any]]:
+    """Unified view: 'auto' → None，其餘一律變成 dict（字符串走 _CAMERA_PRESETS）。"""
+    mv = _norm_camera(value)
+    if mv == "auto" or mv is None:
+        return None
+    if isinstance(mv, dict):
+        return mv
+    preset = _CAMERA_PRESETS.get(mv)
+    return dict(preset) if preset else {"move": str(mv)}
+
+
+def _camera_eased(mv: Dict[str, Any], u: float) -> float:
+    uu = float(clamp(float(u), 0.0, 1.0))
+    return uu if mv.get("ease") == "linear" else smoothstep(uu)
+
+
+def _camera_actor_spin(value: Any, u: float) -> float:
+    """turntable：鏡頭定住、角色自己轉。回傳要加落角色 yaw 嘅度數。"""
+    mv = _camera_move_dict(value)
+    if not mv or mv.get("move") != "turntable":
+        return 0.0
+    deg = _num(mv.get("deg"), 360.0, 0.0, 1080.0)
+    sign = -1.0 if mv.get("dir") == "left" else 1.0
+    return sign * deg * _camera_eased(mv, u)
+
+
+def _camera_turn_deg(turn: Any, u: float) -> float:
+    """逐鏡 `turn`：叫角色自己轉幾多度（360＝轉一圈，180＝轉到背面）。"""
+    if turn is None or turn is False:
+        return 0.0
+    if isinstance(turn, dict):
+        deg = _num(turn.get("deg"), 0.0, -1080.0, 1080.0)
+        ease = str(turn.get("ease") or "ease").strip().lower()
+        k = float(clamp(float(u), 0.0, 1.0)) if ease.startswith("lin") else smoothstep(float(clamp(float(u), 0.0, 1.0)))
+        return deg * k
+    try:
+        deg = float(turn)
+    except (TypeError, ValueError):
+        return 0.0
+    return deg * smoothstep(float(clamp(float(u), 0.0, 1.0)))
 
 
 # ─────────────────────────────────────────────────────────────────────
@@ -1224,14 +1379,22 @@ def _cam_framing_scale(aspect: str) -> Tuple[float, float]:
 def _apply_camera_move(cam: Camera3D, move: Any, u: float, lt: float) -> Camera3D:
     """Layer a user/AI camera move on top of a preset's native camera.
 
-    `auto` keeps the preset's own camera. Every other move is a relative offset that
-    ramps in with the shot timeline, so the first frame always matches the preset framing.
+    `auto` keeps the preset's own camera. Everything else is either an id
+    (`orbit_360`, `turntable_180`, …) or an object written by the AI
+    (`{"move":"orbit","deg":270,"dir":"left","ease":"linear"}`), so the AI is no
+    longer boxed into 11 fixed moves — it can spin all the way round to show the
+    sleeve badges and the back of the uniform.
     """
-    key = _norm_camera(move)
-    if key == "auto":
+    mv = _camera_move_dict(move)
+    if mv is None:
         return cam
 
-    k = smoothstep(clamp(float(u), 0.0, 1.0))
+    kind = str(mv.get("move") or "")
+    # turntable = 角色自己轉（_camera_actor_spin 負責），鏡頭本身唔動
+    if kind == "turntable":
+        return cam
+
+    k = _camera_eased(mv, u)
     rel = cam.target - cam.pos
     dist = float(np.linalg.norm(rel))
     if dist < 1e-5:
@@ -1246,36 +1409,69 @@ def _apply_camera_move(cam: Camera3D, move: Any, u: float, lt: float) -> Camera3
     pos = cam.pos.copy()
     target = cam.target.copy()
     roll = float(cam.roll_deg)
+    fov = float(cam.fov_deg)
 
-    if key == "push_in":
-        pos = pos + fwd * (0.62 * k)
-    elif key == "pull_out":
-        pos = pos - fwd * (0.78 * k)
-    elif key in ("pan_left", "pan_right"):
-        sign = -1.0 if key == "pan_left" else 1.0
-        off = right * (0.55 * sign * k)
+    if kind == "dolly":
+        if "from" in mv and "to" in mv:
+            new_d = float(lerp(float(mv["from"]), float(mv["to"]), k))
+            pos = target - fwd * new_d
+        else:
+            amount = _num(mv.get("amount"), 0.62, -12.0, 12.0)
+            pos = pos + fwd * (amount * k)
+    elif kind == "pan":
+        sign = -1.0 if mv.get("dir") == "left" else 1.0
+        if "deg" in mv:
+            amount = dist * math.tan(math.radians(min(60.0, _num(mv.get("deg"), 20.0, 0.0, 360.0))))
+        else:
+            amount = _num(mv.get("amount"), 0.55, -12.0, 12.0)
+        off = right * (amount * sign * k)
         pos = pos + off
         target = target + off * 0.92
-    elif key == "tilt_up":
-        pos = pos + up * (0.28 * k)
-        target = target + up * (0.80 * k)
-    elif key in ("orbit_left", "orbit_right"):
-        sign = -1.0 if key == "orbit_left" else 1.0
-        ang = math.radians(14.0 * sign * k)
-        ca, sa = math.cos(ang), math.sin(ang)
-        rx, rz = float(pos[0] - target[0]), float(pos[2] - target[2])
-        pos = v3(float(target[0]) + rx * ca - rz * sa, float(pos[1]), float(target[2]) + rx * sa + rz * ca)
-    elif key == "crane_up":
-        pos = pos + v3(0.0, 0.78 * k, 0.0) - fwd * (0.28 * k)
-        target = target + v3(0.0, 0.10 * k, 0.0)
-    elif key == "low_angle":
+    elif kind == "tilt":
+        amount = _num(mv.get("amount"), 0.28, -3.0, 3.0)
+        aim = _num(mv.get("aim"), 0.80, -3.0, 3.0)
+        pos = pos + up * (amount * k)
+        target = target + up * (aim * k)
+    elif kind == "orbit":
+        deg = _num(mv.get("deg"), 60.0, 0.0, 1080.0)
+        sign = -1.0 if mv.get("dir") == "left" else 1.0
+        ang = math.radians(deg * sign * k)
+        radius = _num(mv.get("dist"), float(math.hypot(float(pos[0] - target[0]), float(pos[2] - target[2]))), 0.8, 24.0)
+        phi0 = math.atan2(float(pos[0] - target[0]), float(pos[2] - target[2]))
+        if "start_deg" in mv:
+            phi0 += math.radians(float(mv["start_deg"]))
+        phi = phi0 + ang
+        new_y = float(pos[1])
+        if "height" in mv:
+            new_y = float(cam.pos[1]) + (float(mv["height"]) - float(cam.pos[1])) * k
+        pos = v3(
+            float(target[0]) + radius * math.sin(phi),
+            new_y,
+            float(target[2]) + radius * math.cos(phi),
+        )
+        if "target_y" in mv:
+            target = v3(float(target[0]), float(target[1]) + (float(mv["target_y"]) - float(target[1])) * k, float(target[2]))
+    elif kind == "crane":
+        if "from" in mv and "to" in mv:
+            pos = v3(float(pos[0]), float(lerp(float(mv["from"]), float(mv["to"]), k)), float(pos[2]))
+        else:
+            amount = _num(mv.get("amount"), 0.78, -3.0, 6.0)
+            push = _num(mv.get("push"), -0.28, -2.0, 2.0)
+            pos = pos + v3(0.0, amount * k, 0.0) + fwd * (push * k)
+        aim = _num(mv.get("aim"), 0.10, -2.0, 2.0)
+        target = target + v3(0.0, aim * k, 0.0)
+    elif kind == "low_angle":
         pos = pos + v3(0.0, -0.58, 0.0) + fwd * 0.18
         target = target + v3(0.0, 0.22, 0.0)
-    elif key == "handheld":
-        pos = pos + v3(math.sin(lt * 7.1) * 0.030, math.sin(lt * 8.7 + 1.3) * 0.022, 0.0)
-        roll += math.sin(lt * 5.3) * 0.6
+    elif kind == "handheld":
+        amp = _num(mv.get("amp"), 0.030, 0.0, 0.4)
+        grown = amp / 0.030
+        pos = pos + v3(math.sin(lt * 7.1) * 0.030 * grown, math.sin(lt * 8.7 + 1.3) * 0.022 * grown, 0.0)
+        roll += math.sin(lt * 5.3) * 0.6 * grown
 
-    return Camera3D(pos=pos, target=target, fov_deg=float(cam.fov_deg), roll_deg=roll)
+    if "fov" in mv:
+        fov = float(mv["fov"])
+    return Camera3D(pos=pos, target=target, fov_deg=fov, roll_deg=roll)
 
 
 _ACTOR_SASH_SECTIONS = ("scout", "sea_scout", "air_scout")
@@ -1820,7 +2016,20 @@ _CUSTOM_CAST_LAYOUT: Dict[int, Tuple[Tuple[float, float, float, float], ...]] = 
 }
 
 
-def _draw_custom_cast(sc: Scene3D, sh: Dict[str, Any], u: float, lt: float, floaty: bool, framing: str) -> None:
+def _draw_custom_cast(
+    sc: Scene3D,
+    sh: Dict[str, Any],
+    u: float,
+    lt: float,
+    floaty: bool,
+    framing: str,
+    spin_deg: float = 0.0,
+) -> None:
+    """畫 AI 自由場景嘅演員。
+
+    `spin_deg` 係 `camera:{"move":"turntable"}` 或逐鏡 `turn` 得出嘅額外 yaw，
+    令角色可以真係轉足一圈，俾觀眾睇袖章／背面旅章（以前永遠正面）。
+    """
     cast = list(sh.get("cast") or [])
     if not cast:
         cast = [_slot_actor(sh, "hero")]
@@ -1828,7 +2037,8 @@ def _draw_custom_cast(sc: Scene3D, sh: Dict[str, Any], u: float, lt: float, floa
     if framing == "closeup":
         actor = cast[0]
         y = (0.12 if floaty else 0.0)
-        _draw_actor(sc, actor, v3(0.0, y, 0.15), yaw_deg=lerp(-12.0, 12.0, smoothstep(u)),
+        own = _camera_turn_deg(actor.get("turn"), u) if isinstance(actor, dict) else 0.0
+        _draw_actor(sc, actor, v3(0.0, y, 0.15), yaw_deg=lerp(-12.0, 12.0, smoothstep(u)) + spin_deg + own,
                     scale=1.0, expression="happy", t_sec=lt)
         return
     layout = _CUSTOM_CAST_LAYOUT.get(len(cast), _CUSTOM_CAST_LAYOUT[1])
@@ -1836,7 +2046,8 @@ def _draw_custom_cast(sc: Scene3D, sh: Dict[str, Any], u: float, lt: float, floa
         bob = 0.055 * math.sin(lt * 1.35 + i * 0.9) if floaty else 0.0
         y = (0.12 if floaty else 0.0) + bob
         sway = 2.5 * math.sin(lt * 1.2 + i * 1.1)
-        _draw_actor(sc, actor, v3(x, y, z), yaw_deg=yaw + sway, scale=scl,
+        own = _camera_turn_deg(actor.get("turn"), u) if isinstance(actor, dict) else 0.0
+        _draw_actor(sc, actor, v3(x, y, z), yaw_deg=yaw + sway + spin_deg + own, scale=scl,
                     expression="proud" if i == 2 and len(cast) >= 3 else "happy",
                     t_sec=lt + i * 0.15)
 
@@ -2037,7 +2248,14 @@ def _render_custom_scene(spec: Dict[str, Any], sh: Dict[str, Any], frame_idx: in
     lt = local_f / float(fps)
     e = smoothstep(u)
 
-    framing = str(scene.get("framing") or "medium")
+    # v3.13：framing 可以由 AI 直接寫數值（唔止 wide／medium／closeup 三格）
+    raw_framing = scene.get("framing")
+    fr_over: Dict[str, Any] = {}
+    if isinstance(raw_framing, dict):
+        fr_over = raw_framing
+        framing = str(raw_framing.get("size") or raw_framing.get("kind") or "medium")
+    else:
+        framing = str(raw_framing or "medium")
     if framing not in ("wide", "medium", "closeup"):
         framing = "medium"
     if framing == "closeup":
@@ -2064,12 +2282,34 @@ def _render_custom_scene(spec: Dict[str, Any], sh: Dict[str, Any], frame_idx: in
         if framing == "closeup":
             base_z, cam_y, target_y = 4.40, 1.35, 1.05
 
+    # 數值構圖：scene.framing 或者 camera 物件都可以寫 dist / height / target_y / fov
+    cam_move = _norm_camera(sh.get("camera"))
+    cam_params: Dict[str, Any] = {}
+    if isinstance(fr_over, dict):
+        for key in ("dist", "height", "target_y", "fov"):
+            if key in fr_over:
+                cam_params[key] = fr_over[key]
+    if isinstance(cam_move, dict):
+        for key in ("dist", "height", "target_y", "fov"):
+            if key in cam_move:
+                cam_params[key] = cam_move[key]
+    if "dist" in cam_params:
+        base_z = _num(cam_params["dist"], base_z, 1.2, 24.0)
+    if "height" in cam_params:
+        cam_y = _num(cam_params["height"], cam_y, 0.2, 6.0)
+    if "target_y" in cam_params:
+        target_y = _num(cam_params["target_y"], target_y, 0.2, 2.6)
+    if "fov" in cam_params:
+        fov_deg = _num(cam_params["fov"], fov_deg, 18.0, 70.0)
+
     cam = Camera3D(
         pos=v3(math.sin(lt * 0.55) * 0.06, cam_y, base_z * z_s),
         target=v3(0.0, target_y, 0.0),
         fov_deg=fov_deg * fov_s,
     )
-    cam = _apply_camera_move(cam, sh.get("camera"), u, lt)
+    cam = _apply_camera_move(cam, cam_move, u, lt)
+    # 角色自己轉：camera turntable ＋ 逐鏡 turn（兩者可以疊加）
+    spin_deg = _camera_actor_spin(cam_move, u) + _camera_turn_deg(sh.get("turn"), u)
 
     floor_spec = scene.get("floor")
     if floor_spec is False:
@@ -2128,7 +2368,7 @@ def _render_custom_scene(spec: Dict[str, Any], sh: Dict[str, Any], frame_idx: in
         # 日間天空加少少雲，令遠景唔會空白一片（夜景唔加）
         _draw_clouds_backdrop(sc, lt)
     if scene.get("cast", True) is not False:
-        _draw_custom_cast(sc, sh, u, lt, bool(scene.get("float")), framing)
+        _draw_custom_cast(sc, sh, u, lt, bool(scene.get("float")), framing, spin_deg=spin_deg)
     return sc.render()
 
 
@@ -2144,6 +2384,17 @@ def render_shot_3d_frame(spec: Dict[str, Any], frame_idx: int) -> Image.Image:
     if sh.get("scene"):
         return _render_custom_scene(spec, sh, frame_idx)
     preset = sh["preset"]
+    # v3.13：preset 場景嘅人仔 yaw 係逐個 preset 寫死嘅，所以 `turntable`（人轉）
+    # 喺 preset 會自動改用 `orbit`（鏡頭繞住人行），一樣轉到去背面／袖章。
+    _mv = _camera_move_dict(sh.get("camera"))
+    if _mv and _mv.get("move") == "turntable":
+        sh = dict(sh)
+        sh["camera"] = {
+            "move": "orbit",
+            "deg": _mv.get("deg", 360.0),
+            "dir": _mv.get("dir", "right"),
+            "ease": _mv.get("ease", "linear"),
+        }
     sec = sh["section"]
     gen = sh["gender"]
     sh_hat = sh.get("hat")
@@ -3076,6 +3327,132 @@ def _synthesize_single_tts_wav(
     return None
 
 
+# ── 片長鎖定（v3.13）──────────────────────────────────────────────────
+# 舊版 `target_sec` 只係「事後對帳」：你揀 60 秒，旁白 80 秒，佢照出一條 80 秒片，
+# 只係印句警告。而家喺**配音之前**就按目標剪：剪最長嗰句嘅尾段／併鏡，
+# 並且逐句講明剪咗乜。想保留原文可以喺 spec 寫 `"fit_length": "warn"`。
+_FIT_SEC_PER_CHAR = 0.181      # edge-tts zh-HK +6% 實測（同 HTML 一致）
+_FIT_CALIB_PCT = 6.0
+_FIT_SHOT_OVERHEAD = 0.42      # 每鏡 0.14s 入 + 0.28s 出
+
+
+def _voice_rate_pct(spec: Dict[str, Any]) -> float:
+    m = re.search(r"[-+]?\d+(?:\.\d+)?", str(spec.get("voice_rate") or "+6%"))
+    try:
+        return float(m.group(0)) if m else _FIT_CALIB_PCT
+    except (TypeError, ValueError):
+        return _FIT_CALIB_PCT
+
+
+def _est_narration_sec(text: str, rate_pct: float) -> float:
+    n = len(re.sub(r"\s+", "", str(text or "")))
+    if not n:
+        return 0.0
+    return n * _FIT_SEC_PER_CHAR * (1 + _FIT_CALIB_PCT / 100.0) / (1.0 + rate_pct / 100.0)
+
+
+def _est_shot_sec(text: str, rate_pct: float, fallback: float) -> float:
+    sec = _est_narration_sec(text, rate_pct)
+    if sec <= 0:
+        return max(2.2, float(fallback or 3.0))
+    return max(2.2, sec + _FIT_SHOT_OVERHEAD)
+
+
+def _drop_last_clause(text: str) -> str:
+    """削走最後一個分句（同 HTML 一樣），唔會削到一句都冇。"""
+    t = re.sub(r"[。！!？?]+$", "", str(text or "").strip())
+    last = max((m.start() for m in re.finditer(r"[，,、；;：:]", t)), default=-1)
+    if last <= 2:
+        return ""
+    head = t[:last].strip()
+    return head if len(head) >= 6 else ""
+
+
+def _fit_spec_to_target(spec: Dict[str, Any]) -> Dict[str, Any]:
+    """把旁白壓落 `target_sec`（預設開啟）。回傳 {target, est, trimmed, dropped}。"""
+    stats = {"target": None, "est": None, "trimmed": 0, "dropped": 0}
+    target = spec.get("target_sec")
+    if not target or str(spec.get("voice") or "none") == "none":
+        return stats
+    mode = str(spec.get("fit_length") or "trim").strip().lower()
+    if mode in ("warn", "off", "none", "false", "0"):
+        return stats
+    try:
+        target_sec = float(target)
+    except (TypeError, ValueError):
+        return stats
+    if target_sec <= 0:
+        return stats
+
+    fps = float(spec["fps"])
+    rate_pct = _voice_rate_pct(spec)
+    shots = spec["shots"]
+
+    def total():
+        return sum(_est_shot_sec(sh.get("narration", ""), rate_pct, sh.get("duration")) for sh in shots)
+
+    cap = target_sec * 1.05
+    cuts: List[str] = []
+    guard = 0
+    while total() > cap and guard < 400:
+        guard += 1
+        # 1) 揀最長、而且仲有分句可以削嘅一句
+        best_i, best_len = -1, 0
+        for i, sh in enumerate(shots):
+            nar = str(sh.get("narration") or "")
+            if _drop_last_clause(nar) and len(nar) > best_len:
+                best_i, best_len = i, len(nar)
+        if best_i >= 0:
+            nar = str(shots[best_i]["narration"])
+            cut = _drop_last_clause(nar)
+            cuts.append(f"第 {best_i + 1} 鏡尾句「{nar[len(cut):].strip('，,、；;：: ')}」")
+            shots[best_i]["narration"] = cut
+            stats["trimmed"] += 1
+            continue
+        # 2) 冇得分句就併鏡（保留頭兩鏡同尾鏡，故事結構唔散）
+        if len(shots) > 3:
+            idx, least = -1, None
+            for i in range(1, len(shots) - 1):
+                n = len(str(shots[i].get("narration") or ""))
+                if least is None or n < least:
+                    idx, least = i, n
+            if idx >= 0:
+                cuts.append(f"第 {idx + 1} 鏡（併走，只剩 {least} 字）")
+                shots.pop(idx)
+                stats["dropped"] += 1
+                continue
+        break
+
+    # 按估算重算每鏡幀數（配音之後會再用真實語音長度鎖一次）
+    if stats["trimmed"] or stats["dropped"]:
+        cur_f = 0
+        for sh in shots:
+            sec = _est_shot_sec(sh.get("narration", ""), rate_pct, sh.get("duration"))
+            frames = max(12, int(round(sec * fps)))
+            sh["num_frames"] = frames
+            sh["duration"] = frames / fps
+            sh["start_frame"] = cur_f
+            sh["end_frame"] = cur_f + frames - 1
+            cur_f += frames
+        spec["total_frames"] = cur_f
+        for i, sh in enumerate(shots):
+            sh["index"] = i
+
+    stats["target"] = target_sec
+    stats["est"] = spec["total_frames"] / fps
+    if stats["trimmed"] or stats["dropped"]:
+        print(
+            f"[scout3d-runner] ✂️ 片長鎖定：目標 {target_sec:.0f}s → 已剪 {stats['trimmed']} 句"
+            f"{'、併走 ' + str(stats['dropped']) + ' 鏡' if stats['dropped'] else ''}，"
+            f"預計 {stats['est']:.1f}s"
+        )
+        for line in cuts[:6]:
+            print(f"    · {line}")
+    else:
+        print(f"[scout3d-runner] ✓ 片長鎖定：目標 {target_sec:.0f}s / 預計 {stats['est']:.1f}s（唔需要剪）")
+    return stats
+
+
 def prepare_episode_voiceovers(spec: Dict[str, Any], force: bool = False) -> Dict[int, np.ndarray]:
     """Synthesize Cantonese narration per shot and auto-extend shot durations so speech never clips."""
     voice = str(spec.get("voice") or "none")
@@ -3131,7 +3508,8 @@ def prepare_episode_voiceovers(spec: Dict[str, Any], force: bool = False) -> Dic
         if total_sec > float(target_sec) * 1.12:
             print(
                 f"[scout3d-runner] ⚠️ 片長對帳：目標 {float(target_sec):.0f}s，但實際旁白要 {total_sec:.1f}s。"
-                f"（想貼返目標：刪一兩個鏡，或者縮短最長嗰句旁白再出片）"
+                f"（已按目標剪過，但真實語音比估算長；想更貼：喺 spec 用 \"fit_length\": \"trim\"，"
+                f"或者縮短最長嗰句旁白）"
             )
         else:
             print(f"[scout3d-runner] ✓ 片長對帳：目標 {float(target_sec):.0f}s / 實際 {total_sec:.1f}s")
@@ -3327,6 +3705,7 @@ def _compute_clean_plate_hash(spec: Dict[str, Any]) -> str:
                 "show_ui_card": s["show_ui_card"],
                 "trio_sections": s["trio_sections"],
                 "camera": s.get("camera"),
+                "turn": s.get("turn"),
                 "scene": s.get("scene"),
                 "cast": s.get("cast"),
             }
@@ -3471,6 +3850,8 @@ def run_episode_dict(
     except BadgeAssetError as exc:
         print(str(exc))
         raise SystemExit(2)
+    # v3.13：配音之前先鎖片長（唔會再「揀 60 秒出 80 秒」）
+    _fit_spec_to_target(spec)
     vo_clips = prepare_episode_voiceovers(spec, force=force)
     ep_id = spec["episode_id"]
     total = spec["total_frames"]
