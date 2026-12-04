@@ -616,3 +616,20 @@ HTML 第 1 步而家有三個開關，每樣「AI 全權」或者「我話事」
 - 先剪最長嗰句嘅尾段，唔夠就併走中間最空洞嘅一鏡（保留頭兩鏡同尾鏡）
 - 想保留原文：spec 寫 `"fit_length": "warn"`
 - 配音之後仍然會用**真實語音長度**鎖每鏡秒數（所以唔會剪完又變長）
+
+### 6p. 新用戶一撳就裝好（v3.14）
+
+以前新用戶要自己揾 clone 網址、自己知要 `pip install` 咩、裝完又唔知部機啱唔啱。
+而家 HTML 右欄最上面有個 **「🆕 第一次用？先喺部機裝一次」** 面板，兩粒掣：
+
+| 掣 | 複製咗啲乜 |
+|---|---|
+| 📋 複製安裝指令 | `git clone … "D:\makemovie"` → `cd /d` → `pip install -r requirements.txt` → 三句驗身 → `start "" "…\tools"` 開工具資料夾 |
+| 🔄 複製更新指令 | `cd /d` → `git pull origin main` → `pip install` → 驗身 → 提醒你喺 HTML 按 **Ctrl+F5** |
+
+- 路徑跟你填嘅 **「📁 本機 makemovie 資料夾」** 走（預設 `D:\makemovie`），改咗即刻跟住變
+- 三句驗身全部**離線**跑，唔使上網：`check_camera_language.py`（運鏡／360／片長鎖定）、
+  `check_badge_assets.py`（553 張章）、`check_scout3d_hat_parity.py`（帽對 SCOUT 3D 1.0 模板）
+- 冇裝 Git → 畫面教你 `Code ▸ Download ZIP` 解壓到同一個資料夾
+- 冇裝 Python → 畫面教你裝 3.10+ 並勾「Add python.exe to PATH」
+- 貼落 **CMD**（唔好 PowerShell），一次過貼晒，按 Enter 就得
