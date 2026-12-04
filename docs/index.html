@@ -4,11 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="copyright" content="© SCOUT SYSTEM">
-<meta name="app-version" content="v3.13.0">
+<meta name="app-version" content="v3.14.0">
 <meta name="robots" content="noindex">
-<title>3D 主題故事影片生成器 v3.13.0 — © SCOUT SYSTEM</title>
+<title>3D 主題故事影片生成器 v3.14.0 — © SCOUT SYSTEM</title>
 <!--
-  3D 主題故事影片生成器 v3.13.0 · © SCOUT SYSTEM
+  3D 主題故事影片生成器 v3.14.0 · © SCOUT SYSTEM
   純前端 · 直呼 Gemini API（支援 Gemini Canvas 自動攔截） · 唔經任何後端
 
   v3.1 升級重點（場景真正自由：AI 用基本形狀自己砌，冇清單）：
@@ -33,6 +33,17 @@
        唔會再夾硬插入舊 preset 道具。
     6. 【構圖規則】AI prompt 加入三層景深、地平線壓低、頭頂留白、主色 ≤3 等規則，
        再加「畀一塊 ≥3×3 嘅地面 box」提示，畫面自然整齊。
+
+  v3.14 升級重點（新用戶一撳就裝好）：
+    1. 【第一次用都有掣】右欄新增「🆕 第一次用？先喺部機裝一次」：撳一下就複製成套安裝指令
+       （檢查 Python → git clone → pip install → 三句驗身 → 開工具資料夾），
+       貼落 CMD 按 Enter 就裝好，唔使再問人「clone 咩？pip 咩？」。
+    2. 【更新有一粒掣】「🔄 複製更新指令」＝ git pull ＋ pip ＋ 驗身，更新完提你喺 HTML 按 Ctrl+F5。
+    3. 【路徑跟住你走】指令用你填嘅「📁 本機 makemovie 資料夾」，改做 D:\makemovie2 都即刻跟住變。
+    4. 【冇 git／冇 Python 都有路】畫面直接教 Download ZIP＋解壓位置；Python 就教去 python.org 並勾
+       「Add python.exe to PATH」，唔會卡死喺第一步。
+    5. 【驗身全離線】三句都唔使上網（帽對 SCOUT 3D 模板／章庫 553 張／運鏡語言），
+       新用戶第一次就知部機裝啱未。
 
   v3.13 升級重點（運鏡真係轉得到 ＋ 三樣獨立話事）：
     1. 【360° 真係 360°】舊版 orbit 最多 14°、pan 0.55，所以「向左／右轉」永遠只係
@@ -411,7 +422,7 @@ main{max-width:1400px;margin:0 auto;padding:22px;display:grid;grid-template-colu
         </div>
       </div>
     </details>
-    <span class="ver" id="ver">v3.13.0</span>
+    <span class="ver" id="ver">v3.14.0</span>
   </div>
 </header>
 
@@ -747,6 +758,30 @@ main{max-width:1400px;margin:0 auto;padding:22px;display:grid;grid-template-colu
 
   <!-- ══════════ 右欄：預覽 + 方法 A 一鍵貼 CMD 出片 ══════════ -->
   <div class="rightCol">
+    <div class="panel" id="setupPanel">
+      <div class="phead">
+        <span class="n">🆕</span>
+        <h2>第一次用？先喺部機裝一次</h2>
+        <span class="hint">做一次就夠，之後只貼出片指令</span>
+      </div>
+      <div class="pbody">
+        <div class="mini" style="margin:0 0 10px">
+          新用戶只需做一次：<b>裝 Python → 撳下面「複製安裝指令」→ 貼落 CMD（唔好用 PowerShell）→ Enter</b>。
+          裝完之後，每次出片就只係撳下面「📋 一鍵複製 CMD 出片指令」，唔使再裝任何嘢。
+        </div>
+        <div class="cfrow" style="display:flex;gap:8px;flex-wrap:wrap">
+          <button class="btn gold" id="btnCopyInstall" style="flex:1;min-width:170px">📋 複製安裝指令</button>
+          <button class="btn sm" id="btnCopyUpdate" style="flex:1;min-width:150px">🔄 複製更新指令</button>
+        </div>
+        <div class="cmdbox" id="installPreview" style="max-height:168px;margin-top:10px;white-space:pre-wrap">正在準備安裝指令…</div>
+        <div class="mini" style="margin-top:8px">
+          資料夾跟上面 <b>📁 本機 makemovie 資料夾</b> 走（預設 <b>D:\makemovie</b>）。
+          冇裝 Git？去 <b>github.com/playerkousas-rgb/makemovie</b> → <b>Code ▸ Download ZIP</b>，
+          解壓到 <span class="codechip" id="installPathHint">D:\makemovie</span>，然後由第 2 步（裝套件）開始貼。
+        </div>
+      </div>
+    </div>
+
     <div class="panel">
       <div class="phead">
         <span class="n">📱</span>
@@ -825,8 +860,8 @@ main{max-width:1400px;margin:0 auto;padding:22px;display:grid;grid-template-colu
 /* ══════════════════════════════════════════════════════════════════
    基本設定（對齊 IG貼文生成器 v1.4.0 Canvas 自動攔截機制）
    ══════════════════════════════════════════════════════════════════ */
-const VERSION = 'v3.13.0';
-const APP_VERSION = 'v3.13.0';
+const VERSION = 'v3.14.0';
+const APP_VERSION = 'v3.14.0';
 const apiKey  = "";   /* 【唔好改】Gemini Canvas 環境會透過 fetch 攔截自動注入 */
 let   userKey = "";
 
@@ -2613,6 +2648,56 @@ async function buildMethodACommand(){
    ══════════════════════════════════════════════════════════════════ */
 const CMD_HARD_LIMIT = 8000;   /* 8191 係 CMD 硬上限，留 ~190 字元安全邊際 */
 
+/* ══════════════════════════════════════════════════════════════════
+   v3.14：新用戶上手指令（一撳就複製，唔使問人）
+   ──────────────────────────────────────────────────────────────────
+   新用戶流程：複製「安裝指令」→ 貼落 CMD → Enter → 開 tools 資料夾嘅 HTML
+   → 之後每次只撳「一鍵複製 CMD 出片指令」。更新都有一粒掣。
+   ══════════════════════════════════════════════════════════════════ */
+function installTargetDir(){
+  const wd = ($('f_workdir').value || '').trim().replace(/"/g, '').replace(/[\\/]+$/, '');
+  return wd || 'D:\\makemovie';
+}
+
+function buildInstallCmd(){
+  const dir = installTargetDir();
+  return [
+    `REM 未有 Python？裝 3.10 或以上，安裝時勾「Add python.exe to PATH」：https://www.python.org/downloads/windows/`,
+    `REM ── 1) 攞程式（冇裝 git 就 github.com/playerkousas-rgb/makemovie ▸ Code ▸ Download ZIP，解壓到 ${dir}）`,
+    `git clone https://github.com/playerkousas-rgb/makemovie.git "${dir}"`,
+    `cd /d "${dir}"`,
+    `REM ── 2) 裝套件（pip 認唔到就改用：py -m pip install -r requirements.txt）`,
+    `pip install -r requirements.txt`,
+    `REM ── 3) 驗身：三句都要見到 ✓`,
+    `python scripts\\check_camera_language.py`,
+    `python src\\check_badge_assets.py`,
+    `python scripts\\check_scout3d_hat_parity.py`,
+    `REM ── 4) 開工具資料夾：雙擊「3D主題故事影片生成器_v3.1.html」`,
+    `start "" "${dir}\\tools"`
+  ].join('\r\n');
+}
+
+function buildUpdateCmd(){
+  const dir = installTargetDir();
+  return [
+    `cd /d "${dir}"`,
+    `git pull origin main`,
+    `pip install -r requirements.txt`,
+    `python scripts\\check_camera_language.py`,
+    `python src\\check_badge_assets.py`,
+    `python scripts\\check_scout3d_hat_parity.py`,
+    `REM 更新完：喺瀏覽器打開 tools 嘅 HTML，按 Ctrl+F5 強制重新載入`
+  ].join('\r\n');
+}
+
+function renderInstallPreview(){
+  const box = $('installPreview');
+  if(!box) return;
+  box.textContent = buildInstallCmd();
+  const hint = $('installPathHint');
+  if(hint) hint.textContent = installTargetDir();
+}
+
 function workdirInfo(){
   const workdir = ($('f_workdir').value || '').trim().replace(/"/g, '');
   const cdPart = workdir ? `cd /d "${workdir}" && ` : '';
@@ -3160,6 +3245,7 @@ function renderStaticPickers(){
   renderS3dStatus();
   renderCastEditor();
   renderDirector();
+  renderInstallPreview();
   updateContextHints();
 }
 
@@ -3475,8 +3561,26 @@ function bindEvents(){
   });
   $('f_workdir').addEventListener('input', () => {
     try{ localStorage.setItem(LS_WORKDIR, $('f_workdir').value); }catch(e){}
+    renderInstallPreview();
     refreshAllOutputs();
   });
+
+  if($('btnCopyInstall')){
+    $('btnCopyInstall').addEventListener('click', async () => {
+      const cmd = buildInstallCmd();
+      const ok = await copyText(cmd);
+      showToast(ok
+        ? '📋 已複製安裝指令 → 貼落 CMD 按 Enter（裝完就返嚟撳「一鍵複製 CMD 出片指令」）'
+        : '⚠️ 瀏覽器唔畀複製，請喺下面個框自己選取（Ctrl+A）再 Ctrl+C');
+    });
+  }
+  if($('btnCopyUpdate')){
+    $('btnCopyUpdate').addEventListener('click', async () => {
+      const cmd = buildUpdateCmd();
+      const ok = await copyText(cmd);
+      showToast(ok ? '🔄 已複製更新指令 → 貼落 CMD 按 Enter，之後喺 HTML 按 Ctrl+F5' : '⚠️ 複製失敗，請手動選取個框');
+    });
+  }
 
   ['f_species', 'f_outfit', 'f_posture', 'f_progress'].forEach(id => {
     const el = $(id);
@@ -3757,6 +3861,11 @@ async function runSelfTest(){
     return ok;
   })()]);
   checks.push(['片長鎖定指令入 spec', buildEpisodeSpec().fit_length === 'trim']);
+  checks.push(['新用戶安裝指令', /git clone https:\/\/github\.com\/playerkousas-rgb\/makemovie\.git/.test(buildInstallCmd())
+    && /pip install -r requirements\.txt/.test(buildInstallCmd())
+    && /check_badge_assets\.py/.test(buildInstallCmd())
+    && /start ""/.test(buildInstallCmd())]);
+  checks.push(['更新指令', /git pull origin main/.test(buildUpdateCmd()) && /Ctrl\+F5/.test(buildUpdateCmd())]);
   checks.push(['逐鏡運鏡入 spec', !!specProbe.shots[0].camera]);
   checks.push(['多角色陣容功能', typeof buildCharacters === 'function' && typeof renderCastEditor === 'function']);
   checks.push(['右下角水印入指令', !!(specProbe.watermark && specProbe.watermark.text === '© SCOUT SYSTEM')]);
